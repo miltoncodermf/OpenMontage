@@ -9,7 +9,7 @@ that needs Phase 1 (the render gate, looks, music bed) waits for the merge.
 
 | Step | What | Status |
 |---|---|---|
-| WS4 | Web evidence with source labels, vetting sheet, stricter photo choice | Built; not yet tried on real sites |
+| WS4 | Web evidence with source labels, vetting sheet, stricter photo choice | Built; first real captures made, 20-URL test still to do |
 | WS5 | Screen scenes that move, app imitations | Built |
 | WS7 | Stock and archive footage through the no-key connectors | Next |
 | WS6 | Maps, chart builds, counting numbers, chapter cards | |
@@ -72,3 +72,13 @@ autoconsent and Readability packages. Revisit if the 20-URL test falls short.
 New files on purpose: `TerminalScene` and `ScreenshotScene` were reworked in Phase 1 on the Mac, so they are left alone here.
 Not built: the window beside a presenter card (the existing presenter split can hold an app scene) and passing real
 keystrokes from a sandbox recording.
+
+## First run on real sites (23 December 2026)
+
+- NOAA Climate Prediction Center, web page and PDF: 4 of 4 quotes found and highlighted.
+- climate.gov answers automated visits with HTTP 403. The tool reports that and does not try to get around it.
+- The Internet Archive's newest copy can predate a page that is rewritten in place; such a copy is no longer cited.
+- Wikimedia Commons: image searches used a filter Commons does not know and found nothing, and a "too busy" answer was
+  read as "no results", which sent the search on to one vague word. Both are fixed. For the privacy line, the check now
+  refuses love padlocks on a bridge and keeps laptops with a lock.
+- Commons limits this cloud machine's searches heavily, so photo picks for the El Niño video are still open.

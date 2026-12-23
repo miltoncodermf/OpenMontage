@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import html
 import re
+import time
 from pathlib import Path
 from typing import Any
 
@@ -82,14 +83,7 @@ class WikimediaSource:
                 "inprop": "url",
             }
 
-            r = requests.get(
-                _API_URL,
-                params=params,
-                headers={"User-Agent": _USER_AGENT},
-                timeout=30,
-            )
-            r.raise_for_status()
-            data = r.json()
+            data = _query(requests, params)
             pages = list(((data.get("query") or {}).get("pages") or {}).values())
             if not pages:
                 continue
@@ -128,6 +122,30 @@ class WikimediaSource:
         return out_path
 
 
+def _query(requests: Any, params: dict[str, Any]) -> dict[str, Any]:
+    """One API call. Waits when Commons is busy, and never turns an error into an empty result.
+
+    Commons reports "search is too busy" with HTTP 200. Read as "no results", that sent the cascade on to a one-word
+    query and returned off-topic pictures.
+    """
+    for attempt in range(3):
+        r = requests.get(_API_URL, params=params, headers={"User-Agent": _USER_AGENT}, timeout=30)
+        code = ""
+        if r.status_code != 429:
+            r.raise_for_status()
+            data = r.json()
+            code = (data.get("error") or {}).get("code") or ""
+            if not code:
+                return data
+            if code not in ("ratelimited", "maxlag", "cirrussearch-too-busy-error"):
+                break
+        if attempt < 2:
+            wait = str((getattr(r, "headers", None) or {}).get("Retry-After") or "")
+            time.sleep(min(60, int(wait) + 1 if wait.isdigit() else 15))
+    r.raise_for_status()
+    raise RuntimeError(f"Wikimedia Commons search failed: {code}")
+
+
 def _build_search_queries(query: str, kind: str) -> list[tuple[str, str]]:
     """Return a cascade of search queries to try in preference order.
 
@@ -154,7 +172,7 @@ def _build_search_queries(query: str, kind: str) -> list[tuple[str, str]]:
     kind_l = (kind or "video").lower()
 
     prefix = "filetype:video" if kind_l == "video" else (
-        "filetype:image" if kind_l == "image" else ""
+        "filetype:bitmap" if kind_l == "image" else ""
     )
 
     def _wrap(text: str) -> str:

@@ -20,6 +20,7 @@ ONLINE_ASSET_TYPES = {"web_evidence", "sourced_image", "sourced_clip"}
 EVIDENCE_VISUAL_TYPES = {"evidence_scene", "article_card", "quote_card", "social_post", "document_page"}
 APPROVAL_STATES = ("pending", "approved", "rejected")
 LABEL_MAX_CHARS = 90
+SHEET_FONT = Path(__file__).resolve().parents[1] / "remotion-composer/src/fonts/SpaceGrotesk-latin.woff2"
 
 
 def asset_type(asset: dict[str, Any]) -> str:
@@ -156,7 +157,11 @@ def build_vetting_sheet(asset_manifest: dict[str, Any], out_path: Path | str, pr
     draw = ImageDraw.Draw(sheet)
 
     def font(size: int):
-        return ImageFont.load_default(size=size)
+        # Pillow's built-in font lacks accented letters such as the one in "El Niño".
+        try:
+            return ImageFont.truetype(str(SHEET_FONT), size)
+        except OSError:
+            return ImageFont.load_default(size=size)
 
     draw.text((pad, 26), title, font=font(36), fill="#15181D")
     for i, a in enumerate(assets):
@@ -167,9 +172,7 @@ def build_vetting_sheet(asset_manifest: dict[str, Any], out_path: Path | str, pr
         if thumb is None:
             draw.text((x + 20, y + 150), "preview not readable", font=font(26), fill="#B3261E")
         else:
-            for b in a.get("highlight_boxes") or []:
-                ImageDraw.Draw(thumb).rectangle([b["x"] * thumb.width, b["y"] * thumb.height, (b["x"] + b["w"]) * thumb.width,
-                                                 (b["y"] + b["h"]) * thumb.height], outline="#E8A400", width=max(3, thumb.width // 200))
+            thumb = _mark_quote(thumb, a.get("highlight_boxes") or [], cell_w / img_h)
             thumb.thumbnail((cell_w, img_h))
             sheet.paste(thumb, (x + (cell_w - thumb.width) // 2, y + (img_h - thumb.height) // 2))
         draw.rectangle([x, y, x + 64, y + 56], fill="#15181D")
@@ -188,6 +191,25 @@ def build_vetting_sheet(asset_manifest: dict[str, Any], out_path: Path | str, pr
     out.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(out, quality=88)
     return [asset_id(a) for a in assets]
+
+
+def _mark_quote(image, boxes: list[dict[str, float]], aspect: float):
+    """Zoom to the quoted lines and tint them, so the sentence can be read on a phone."""
+    from PIL import Image, ImageChops, ImageDraw
+
+    if not boxes:
+        return image
+    w, h = image.size
+    px = [(b["x"] * w, b["y"] * h, (b["x"] + b["w"]) * w, (b["y"] + b["h"]) * h) for b in boxes]
+    tint = Image.new("RGB", image.size, "white")
+    for p in px:
+        ImageDraw.Draw(tint).rectangle(p, fill="#FFE04A")
+    x1, y1, x2, y2 = min(p[0] for p in px), min(p[1] for p in px), max(p[2] for p in px), max(p[3] for p in px)
+    cw = min(w, max((x2 - x1) * 1.12, (y2 - y1) * 2 * aspect, w * 0.4))
+    ch = min(h, cw / aspect)
+    left = min(max(0, (x1 + x2 - cw) / 2), w - cw)
+    top = min(max(0, (y1 + y2 - ch) / 2), h - ch)
+    return ImageChops.multiply(image, tint).crop((int(left), int(top), int(left + cw), int(top + ch)))
 
 
 def _thumbnail(path: Path, kind: str):

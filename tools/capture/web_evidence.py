@@ -152,6 +152,13 @@ def _iso_date(raw: str) -> str:
     return ""
 
 
+def _visible_date(text: str) -> str:
+    """The first full date near the top of the page, for sites whose metadata has none."""
+    months = "January|February|March|April|May|June|July|August|September|October|November|December"
+    m = re.search(rf"\b(\d{{1,2}} (?:{months}) \d{{4}}|(?:{months}) \d{{1,2}}, \d{{4}})\b", text[:1500])
+    return _iso_date(m.group(1)) if m else ""
+
+
 class CaptureError(RuntimeError):
     pass
 
@@ -238,8 +245,13 @@ class WebEvidence(BaseTool):
         shot.pop("published_at", None)
         host = outlet_from_url(shot["source_url"])
         us_gov = host.endswith((".gov", ".mil"))
-        warnings = [] if published else ["no publication date found on the page"]
+        note = shot.pop("date_note", "")
+        warnings = ["no publication date found on the page"] if not published else ([note] if note and not inputs.get("published_at") else [])
         archived, archive_note = self._archived_url(shot["source_url"]) if inputs.get("archive_lookup", True) else ("", "lookup skipped")
+        stamp = re.search(r"/web/(\d{4})(\d{2})(\d{2})", archived)
+        if stamp and published and "-".join(stamp.groups()) < published:
+            # Pages that are rewritten in place: an older snapshot holds a different text.
+            archived, archive_note = "", "the newest snapshot is older than this version"
         if not archived:
             warnings.append(f"no archived copy recorded ({archive_note})")
         record = {
@@ -335,7 +347,9 @@ class WebEvidence(BaseTool):
                     "path": str(crop_png), "page_image_path": str(page_png),
                     "width": VIEW_W * SCALE, "height": VIEW_H * SCALE,
                     "title": plain(meta["title"]), "outlet": plain(meta["outlet"]), "author": plain(meta["author"]),
-                    "published_at": _iso_date(meta["published_at"]), "modified_at": _iso_date(meta["modified_at"]),
+                    "published_at": _iso_date(meta["published_at"]) or _visible_date(text),
+                    "date_note": "" if _iso_date(meta["published_at"]) else "date read from the page text; check it",
+                    "modified_at": _iso_date(meta["modified_at"]),
                     "description": plain(meta["description"]), "source_url": page.url.split("#")[0],
                     "highlight_boxes": norm, "consent_banner": consent or "none", "evidence_kind": "page",
                 }
@@ -366,10 +380,11 @@ class WebEvidence(BaseTool):
             pix.save(str(path))
             boxes = merge_lines([{"x": r.x0, "y": r.y0, "w": r.width, "h": r.height} for r in rects])
             info = doc.metadata or {}
-            m = re.match(r"D:(\d{4})(\d{2})(\d{2})", info.get("creationDate") or "")
+            first = plain(doc[0].get_text())
             return {
                 "path": str(path), "width": pix.width, "height": pix.height, "title": plain(info.get("title") or ""),
-                "outlet": "", "author": plain(info.get("author") or ""), "published_at": "-".join(m.groups()) if m else "",
+                "outlet": "", "author": plain(info.get("author") or ""), "published_at": _visible_date(first),
+                "date_note": "date read from the first page; check it",
                 "source_url": final_url, "highlight_boxes": _normalise(boxes, 0, 0, w, h), "pdf_page": index + 1,
                 "evidence_kind": "document",
             }

@@ -41,7 +41,7 @@ def site(tmp_path_factory):
     (root / "bot.html").write_text("<title>Wait</title><p>Verify you are human to continue</p>", encoding="utf-8")
     pymupdf = pytest.importorskip("pymupdf")
     with pymupdf.open() as doc:
-        doc.new_page()
+        doc.new_page().insert_text((72, 72), "Issued 10 December 2026", fontsize=14)
         doc.new_page().insert_text((72, 300), "Rainfall was far above normal in the region.", fontsize=14)
         doc.save(str(root / "report.pdf"))
 
@@ -106,7 +106,18 @@ def test_pdf_quote_is_found_on_its_page(tool, site, tmp_path):
     res = _capture(tool, f"{site}/report.pdf", tmp_path, quote="Rainfall was far above normal")
     assert res.success, res.error
     a = res.data["asset"]
+    # The visible issue date, not the file's own creation date (today).
+    assert a["published_at"] == "2026-12-10" and any("date read" in w for w in a["warnings"])
     assert a["pdf_page"] == 2 and a["evidence_kind"] == "document" and len(a["highlight_boxes"]) == 1
+
+
+@pytest.mark.parametrize("day,kept", [("20261203", False), ("20261219", True)])
+def test_a_snapshot_older_than_the_page_is_not_cited(tool, site, tmp_path, monkeypatch, day, kept):
+    snap = f"https://web.archive.org/web/{day}000000/https://example.org/report.pdf"
+    monkeypatch.setattr(tool, "_archived_url", lambda url: (snap, ""))
+    a = _capture(tool, f"{site}/report.pdf", tmp_path, archive_lookup=True).data["asset"]
+    assert a["archived_url"] == (snap if kept else "")
+    assert kept or any("older than this version" in w for w in a["warnings"])
 
 
 def test_private_addresses_are_refused(tmp_path):
@@ -234,3 +245,25 @@ def test_agent_has_to_look_at_the_picture():
     assert len(vm.look_problems({"asset_id": "p"})) == 3
     ok["visual_check"]["clear_without_narration"] = False
     assert "without the narration" in vm.look_problems(ok)[0]
+
+
+def test_a_busy_photo_search_waits_and_never_loosens_the_query(monkeypatch):
+    from types import SimpleNamespace
+
+    import requests
+
+    from tools.video.stock_sources import wikimedia
+    from tools.video.stock_sources.base import SearchFilters
+
+    asked = []
+
+    def get(url, params, **kw):
+        asked.append(params["gsrsearch"])
+        return SimpleNamespace(status_code=200, headers={}, raise_for_status=lambda: None,
+                               json=lambda: {"error": {"code": "cirrussearch-too-busy-error"}})
+
+    monkeypatch.setattr(requests, "get", get)
+    monkeypatch.setattr(wikimedia.time, "sleep", lambda s: None)
+    with pytest.raises(RuntimeError, match="too-busy"):
+        wikimedia.WikimediaSource().search("laptop padlock", SearchFilters(kind="image"))
+    assert asked == ["filetype:bitmap laptop padlock"] * 3
