@@ -101,4 +101,7 @@ keystrokes from a sandbox recording.
   number, true-to-scale circles, chapter card, roadmap, claim verdict). The map is drawn offline from `world-atlas`.
 - `lib/graphic_scene.py`: refuses a scene without a source, with a gap of more than 3 s in a chart or 7 s elsewhere,
   with a value off the axis, or still building when it ends. `cue_problems` checks the 0.25 s cue rule.
-- `@remotion/three` was allowed but is not needed yet, so it is not installed.
+- 3D scenes (`@remotion/three`): `globe`, a textured Earth with named continents, and `ocean_section`, a slice of the
+  Pacific that shows why rain follows warm water. The owner could not recognise the continents in a NASA clip and could
+  not tell what a storm clip meant; both were replaced by these. On a server without a graphics chip they render at
+  about half a second a frame; `video_compose` picks the right WebGL mode.

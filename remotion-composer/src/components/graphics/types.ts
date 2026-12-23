@@ -16,6 +16,27 @@ export interface MapContent {
   points?: { lon: number; lat: number; label: string; at: number }[];
 }
 
+/** Same idea as the map, on a 3D Earth. Country labels need a position. */
+export interface GlobeContent extends Pick<MapContent, "views" | "arrows"> {
+  /** Coloured water by default; with `within`, a coloured part of that country instead. */
+  areas?: (NonNullable<MapContent["areas"]>[number] & { within?: string })[];
+  countries?: { name: string; tone: Tone; at: number; label?: string; lon: number; lat: number }[];
+  /** Names of continents and oceans; on unless set to false. */
+  names?: boolean;
+}
+
+export type SectionMark = "warm" | "winds" | "rise" | "cloud" | "rain" | "cold" | "fish" | "dry_west" | "wet_east";
+/** A 3D slice through the ocean along the equator. `x` runs from -1 (west coast) to 1 (east coast). */
+export interface OceanSectionContent {
+  west: string;
+  east: string;
+  /** Where the warm water sits; later entries move it, and the cloud and rain with it. */
+  warm: { at: number; x: number; width: number; seconds?: number }[];
+  marks?: { kind: SectionMark; at: number; until?: number; label?: string }[];
+  views?: { at: number; x: number; zoom: number; seconds?: number }[];
+  sky?: "day" | "dark";
+}
+
 export interface LineChartContent {
   title: string;
   unit?: string;
@@ -56,6 +77,8 @@ export interface ClaimContent { claim: string; status: ClaimStatus; at: number; 
 
 export type GraphicSpec = { source?: string } & (
   | { template: "map"; content: MapContent }
+  | { template: "globe"; content: GlobeContent }
+  | { template: "ocean_section"; content: OceanSectionContent }
   | { template: "line_chart"; content: LineChartContent }
   | { template: "bar_chart"; content: BarChartContent }
   | { template: "big_number"; content: BigNumberContent }

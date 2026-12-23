@@ -37,6 +37,7 @@ import logging
 import secrets
 import shutil
 import subprocess
+import sys
 import time
 from lib.heavy_lock import DEFAULT_RENDER_WAIT_S, heavy_job
 from pathlib import Path
@@ -971,6 +972,14 @@ class VideoCompose(BaseTool):
 
         visit(value)
         return len(staged_by_source)
+
+    @staticmethod
+    def _gl_args(props: dict[str, Any]) -> list[str]:
+        """3D scenes need WebGL in the headless browser: the graphics chip on a Mac or PC, software on a Linux server."""
+        three_d = any((c.get("graphic") or {}).get("template") in ("globe", "ocean_section") for c in props.get("cuts") or [])
+        if not three_d:
+            return []
+        return [f"--gl={'swangle' if sys.platform.startswith('linux') else 'angle'}"]
 
     @staticmethod
     def _append_remotion_browser_executable(
@@ -2167,6 +2176,7 @@ class VideoCompose(BaseTool):
             ]
             if public_dir is not None:
                 cmd.append(f"--public-dir={public_dir}")
+            cmd.extend(self._gl_args(props))
 
             try:
                 self._append_remotion_browser_executable(cmd, inputs)

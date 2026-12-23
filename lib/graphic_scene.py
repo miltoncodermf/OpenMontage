@@ -10,10 +10,11 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-TEMPLATES = ("map", "line_chart", "bar_chart", "big_number", "scale", "chapter", "roadmap", "claim")
-NEEDS_SOURCE = {"map", "line_chart", "bar_chart", "big_number", "scale", "claim"}
+TEMPLATES = ("map", "globe", "ocean_section", "line_chart", "bar_chart", "big_number", "scale", "chapter", "roadmap", "claim")
+NEEDS_SOURCE = {"map", "globe", "ocean_section", "line_chart", "bar_chart", "big_number", "scale", "claim"}
+SECTION_MARKS = ("warm", "winds", "rise", "cloud", "rain", "cold", "fish", "dry_west", "wet_east")
 CLAIM_STATUS = ("confirmed", "likely", "disputed", "false")
-MAX_GAP = {"map": 4.0, "line_chart": 3.0, "bar_chart": 3.0}  # seconds without a new element; 7.0 for the rest
+MAX_GAP = {"map": 4.0, "globe": 4.0, "ocean_section": 4.0, "line_chart": 3.0, "bar_chart": 3.0}  # seconds without a new element; 7.0 for the rest
 MAX_STILL_SECONDS = 7.0
 SOURCE_MAX_CHARS = 75
 _ATLAS = Path(__file__).resolve().parents[1] / "remotion-composer/node_modules/world-atlas/countries-110m.json"
@@ -31,7 +32,7 @@ def country_names() -> frozenset[str]:
 def events(graphic: dict[str, Any]) -> list[tuple[float, float]]:
     """(start, end) of everything that moves or appears."""
     t, c = graphic["template"], graphic["content"]
-    if t == "map":
+    if t in ("map", "globe"):
         views = sorted(c["views"], key=lambda v: v["at"])
         out = [(0.0, 0.0)] + [(v["at"], v["at"] + (v.get("seconds") or 1.4)) for v in views[1:]]
         for a in c.get("areas") or []:
@@ -40,6 +41,16 @@ def events(graphic: dict[str, Any]) -> list[tuple[float, float]]:
                 out.append((a["to"]["at"], a["to"]["at"] + a["to"]["seconds"]))
         out += [(x["at"], x["at"] + 0.7) for key in ("arrows", "countries", "points") for x in c.get(key) or []]
         return out + [(x["until"], x["until"] + 0.4) for key in ("areas", "arrows") for x in c.get(key) or [] if x.get("until") is not None]
+    if t == "ocean_section":
+        out = [(0.0, 0.0)]
+        for key in ("warm", "views"):
+            steps = sorted(c.get(key) or [], key=lambda s: s["at"])
+            out += [(s["at"], s["at"] + (s.get("seconds") or 1.6)) for s in steps[1:]]
+        for m in c.get("marks") or []:
+            out.append((m["at"], m["at"] + 0.8))
+            if m.get("until") is not None:
+                out.append((m["until"], m["until"] + 0.6))
+        return out
     if t == "line_chart":
         out = [(s["at"], s["at"] + s["seconds"]) for s in c["series"]]
         out += [(m["at"], m["at"] + 0.6) for m in c.get("marks") or []]
@@ -95,7 +106,7 @@ def _content_problems(template: str, c: dict[str, Any]) -> list[str]:
         if len(str(text)) > limit:
             problems.append(f"{name}: longer than {limit} characters: {text!r}")
 
-    if template == "map":
+    if template in ("map", "globe"):
         if not c["views"]:
             problems.append("views: at least one camera position")
         names = country_names()
@@ -106,8 +117,25 @@ def _content_problems(template: str, c: dict[str, Any]) -> list[str]:
             for x in c.get(key) or []:
                 fits(f"{key} label", x.get("label") or "", 30)
         for v in c["views"]:
-            if not 1 <= v["zoom"] <= 8:
-                problems.append("views: zoom is 1 to 8; there are no street-level maps")
+            low, high = (1, 8) if template == "map" else (0.7, 2.2)
+            if not low <= v["zoom"] <= high:
+                problems.append(f"views: zoom is {low} to {high}; there are no street-level maps")
+        if template == "globe":
+            for x in c.get("countries") or []:
+                if x.get("label") and ("lon" not in x or "lat" not in x):
+                    problems.append(f"countries: the label of {x['name']!r} needs lon and lat")
+    elif template == "ocean_section":
+        if not c["warm"]:
+            problems.append("warm: say where the warm water sits")
+        for s in c["warm"]:
+            if not (-1 <= s["x"] <= 1 and 0 < s["width"] <= 1):
+                problems.append("warm: x is -1 (west coast) to 1 (east coast), width above 0 and up to 1")
+        fits("west", c["west"], 14)
+        fits("east", c["east"], 14)
+        for m in c.get("marks") or []:
+            if m["kind"] not in SECTION_MARKS:
+                problems.append(f"marks: {m['kind']!r} is not one of {', '.join(SECTION_MARKS)}")
+            fits("mark label", m.get("label") or "", 26)
     elif template == "line_chart":
         fits("title", c["title"], 52)
         if len(c["series"]) > 4:
