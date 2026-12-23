@@ -13,6 +13,7 @@ from typing import Any
 
 from lib.app_scene import app_problems
 from lib.evidence import EVIDENCE_VISUAL_TYPES, evidence_props, is_online, source_label
+from lib.graphic_scene import graphic_problems
 
 logger = logging.getLogger("openmontage.scene_plan_adapter")
 
@@ -364,6 +365,17 @@ class ScenePlanAdapter:
                         raise ValueError(f"beat '{beat_id}' (app_scene): {'; '.join(bad)}")
                     cut["type"] = "app_scene"
                     cut["app"] = app
+                    meaningful_visual_duration_s += actual_beat_dur
+                    if pip_requested and presenter_path:
+                        _count_presenter(presenter_path, actual_beat_dur)
+
+                elif v_type == "graphic_scene":
+                    graphic = beat.get("graphic_spec") or {}
+                    bad = graphic_problems(graphic, actual_beat_dur)
+                    if bad:
+                        raise ValueError(f"beat '{beat_id}' (graphic_scene): {'; '.join(bad)}")
+                    cut["type"] = "graphic_scene"
+                    cut["graphic"] = graphic
                     meaningful_visual_duration_s += actual_beat_dur
                     if pip_requested and presenter_path:
                         _count_presenter(presenter_path, actual_beat_dur)

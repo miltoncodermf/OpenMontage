@@ -68,6 +68,21 @@ Optional: `highlightAt` (seconds), `zoom`, `handle`. Any `sourced_image` or `sou
 
 End on the receipt: the last `focus` holds the key line or result until the scene ends.
 
+### Motion graphics
+
+`type: "graphic_scene"` with `graphic: {template, content, source}`. Every `at` is in seconds from the start of the scene. `source` is printed on screen and required for everything but `chapter` and `roadmap`. `lib/graphic_scene.graphic_problems(graphic, duration)` must return `[]`. `tone` is `warm`, `cool`, `wet`, `dry` or `accent`. Types: `src/components/graphics/types.ts`.
+
+| `template` | `content` |
+|---|---|
+| `map` | `centerLon` (180 for the Pacific), `views[{at, lon, lat, zoom}]`, `areas[{bounds: [w, s, e, n], tone, at, label, until, to{bounds, at, seconds}}]`, `arrows[{from, to, at, label, until, weak}]`, `countries[{name, tone, at, label}]`, `points[{lon, lat, label, at}]` |
+| `line_chart` | `title`, `unit`, `yMin`, `yMax`, `yTicks`, `xTicks[[x, text]]`, `series[{name, points, at, seconds, tone, quiet}]`, `threshold{y, label, at}`, `marks[{x, y, label, at}]` |
+| `bar_chart` | `title`, `unit`, `decimals`, `bars[{label, value, at, tone}]` (from zero) |
+| `big_number` | `value`, `from`, `decimals`, `prefix`, `suffix`, `label`, `at`, `seconds`, `compare{text, at}` |
+| `scale` | `title`, `unit`, `items[{label, value, at, tone}]` as circles with true areas |
+| `chapter` | `number`, `total`, `title` |
+| `roadmap` | `title`, `steps[]`, `current`, `at` |
+| `claim` | `claim`, `status` (`confirmed`, `likely`, `disputed`, `false`), `at`, `reason` |
+
 ---
 
 ## Overlay types (`overlay.type`)

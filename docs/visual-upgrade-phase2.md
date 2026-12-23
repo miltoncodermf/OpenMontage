@@ -12,7 +12,7 @@ that needs Phase 1 (the render gate, looks, music bed) waits for the merge.
 | WS4 | Web evidence with source labels, vetting sheet, stricter photo choice | Built; first real captures made, 20-URL test still to do |
 | WS5 | Screen scenes that move, app imitations | Built |
 | WS7 | Stock and archive footage through the no-key connectors | Built; tried on NASA only |
-| WS6 | Maps, chart builds, counting numbers, chapter cards | |
+| WS6 | Maps, chart builds, counting numbers, chapter cards | Built |
 | Test render | New topic: this year's El Niño and its impact | |
 | WS10 | Variety, fact and policy checks | If budget remains |
 
@@ -94,3 +94,11 @@ keystrokes from a sandbox recording.
 - Uploads to the Internet Archive that state no licence are refused. They used to be recorded as "Public Domain / CC",
   including re-posted social media clips.
 - Still to do: the 50-clip check by the owner, and Wikimedia Commons once it accepts searches from this machine.
+
+## What WS6 built
+
+- `remotion-composer/src/components/graphics/`: `graphic_scene` with eight templates (map, line chart, bar chart, big
+  number, true-to-scale circles, chapter card, roadmap, claim verdict). The map is drawn offline from `world-atlas`.
+- `lib/graphic_scene.py`: refuses a scene without a source, with a gap of more than 3 s in a chart or 7 s elsewhere,
+  with a value off the axis, or still building when it ends. `cue_problems` checks the 0.25 s cue rule.
+- `@remotion/three` was allowed but is not needed yet, so it is not installed.
