@@ -267,3 +267,12 @@ def test_a_busy_photo_search_waits_and_never_loosens_the_query(monkeypatch):
     with pytest.raises(RuntimeError, match="too-busy"):
         wikimedia.WikimediaSource().search("laptop padlock", SearchFilters(kind="image"))
     assert asked == ["filetype:bitmap laptop padlock"] * 3
+
+
+def test_a_date_that_differs_from_the_metadata_is_flagged():
+    from tools.capture.web_evidence import _date_note
+
+    assert _date_note("2026-12-03", "2026-12-03") == ""
+    assert _date_note("2026-12-03", "") == ""
+    assert "shows 2026-12-03" in _date_note("2026-11-30", "2026-12-03")
+    assert "check it" in _date_note("", "2026-12-03")

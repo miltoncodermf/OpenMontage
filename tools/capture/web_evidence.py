@@ -159,6 +159,13 @@ def _visible_date(text: str) -> str:
     return _iso_date(m.group(1)) if m else ""
 
 
+def _date_note(hidden: str, visible: str) -> str:
+    """Metadata may hold the day a draft was made, while readers see the release date."""
+    if not hidden:
+        return "date read from the page text; check it"
+    return f"the page shows {visible} but its metadata says {hidden}; check which is right" if visible and visible != hidden else ""
+
+
 class CaptureError(RuntimeError):
     pass
 
@@ -348,7 +355,7 @@ class WebEvidence(BaseTool):
                     "width": VIEW_W * SCALE, "height": VIEW_H * SCALE,
                     "title": plain(meta["title"]), "outlet": plain(meta["outlet"]), "author": plain(meta["author"]),
                     "published_at": _iso_date(meta["published_at"]) or _visible_date(text),
-                    "date_note": "" if _iso_date(meta["published_at"]) else "date read from the page text; check it",
+                    "date_note": _date_note(_iso_date(meta["published_at"]), _visible_date(text)),
                     "modified_at": _iso_date(meta["modified_at"]),
                     "description": plain(meta["description"]), "source_url": page.url.split("#")[0],
                     "highlight_boxes": norm, "consent_banner": consent or "none", "evidence_kind": "page",
