@@ -6,10 +6,12 @@ from the canonical Scene Plan IR v2.0 to Remotion component props.
 
 from __future__ import annotations
 
+import copy
 import logging
 from pathlib import Path
 from typing import Any
 
+from lib.app_scene import app_problems
 from lib.evidence import EVIDENCE_VISUAL_TYPES, evidence_props, is_online, source_label
 
 logger = logging.getLogger("openmontage.scene_plan_adapter")
@@ -31,6 +33,26 @@ class ScenePlanAdapter:
             "background": "#0F172A",
             "surface": "#1E293B",
         }
+
+    def _app_props(self, beat: dict[str, Any], beat_id: str, asset_by_id: dict[str, Any], cut: dict[str, Any]) -> dict[str, Any]:
+        """Copy the beat's app_spec, replacing asset ids by file paths and labelling anything that came from the web."""
+        app = copy.deepcopy(beat.get("app_spec") or {})
+        content = app.get("content") or {}
+        labels = []
+        for holder in [content, *(content.get("windows") or [])]:
+            for key in ("image", "before", "after"):
+                if not holder.get(key):
+                    continue
+                asset = asset_by_id.get(holder[key])
+                if asset is None:
+                    raise ValueError(f"beat '{beat_id}' (app_scene): no asset '{holder[key]}' in the asset_manifest")
+                path = Path(asset["path"])
+                holder[key] = str(path if path.is_absolute() or not self.project_dir else (self.project_dir / path).resolve())
+                if is_online(asset) and source_label(asset) not in labels:
+                    labels.append(source_label(asset))
+        if labels:
+            cut["sourceLabel"] = " | ".join(labels)
+        return app
 
     def compile(
         self,
@@ -331,6 +353,17 @@ class ScenePlanAdapter:
                         raise ValueError(f"beat '{beat_id}' ({v_type}) names no online asset from the asset_manifest")
                     cut["type"] = v_type
                     cut["evidence"] = evidence_props(asset, beat.get("evidence_spec") or {}, self.project_dir, v_type)
+                    meaningful_visual_duration_s += actual_beat_dur
+                    if pip_requested and presenter_path:
+                        _count_presenter(presenter_path, actual_beat_dur)
+
+                elif v_type == "app_scene":
+                    app = self._app_props(beat, beat_id, asset_by_id, cut)
+                    bad = app_problems(app, actual_beat_dur)
+                    if bad:
+                        raise ValueError(f"beat '{beat_id}' (app_scene): {'; '.join(bad)}")
+                    cut["type"] = "app_scene"
+                    cut["app"] = app
                     meaningful_visual_duration_s += actual_beat_dur
                     if pip_requested and presenter_path:
                         _count_presenter(presenter_path, actual_beat_dur)

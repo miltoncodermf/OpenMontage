@@ -10,8 +10,8 @@ that needs Phase 1 (the render gate, looks, music bed) waits for the merge.
 | Step | What | Status |
 |---|---|---|
 | WS4 | Web evidence with source labels, vetting sheet, stricter photo choice | Built; not yet tried on real sites |
-| WS5 | Screen scenes that move, app imitations | Next |
-| WS7 | Stock and archive footage through the no-key connectors | |
+| WS5 | Screen scenes that move, app imitations | Built |
+| WS7 | Stock and archive footage through the no-key connectors | Next |
 | WS6 | Maps, chart builds, counting numbers, chapter cards | |
 | Test render | New topic: this year's El Niño and its impact | |
 | WS10 | Variety, fact and policy checks | If budget remains |
@@ -63,3 +63,12 @@ date; at most one "it's not X, it's Y" a minute; the twin is blocked on finance,
 
 Simplified from the plan: cookie banners and page metadata are handled by a few lines of script instead of the
 autoconsent and Readability packages. Revisit if the 20-URL test falls short.
+
+## WS5 parts
+
+- `remotion-composer/src/components/capture/`: nine templates and the camera, focus box, pointer, keycaps and tags.
+- `lib/app_scene.py`: refuses missing targets, still stretches over 7 s, a slow pace and a scene that ends without its receipt.
+
+New files on purpose: `TerminalScene` and `ScreenshotScene` were reworked in Phase 1 on the Mac, so they are left alone here.
+Not built: the window beside a presenter card (the existing presenter split can hold an app scene) and passing real
+keystrokes from a sandbox recording.

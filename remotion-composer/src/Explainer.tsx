@@ -41,6 +41,8 @@ import { PresenterPip } from "./components/PresenterPip";
 import { PresenterScreenSplit } from "./components/PresenterScreenSplit";
 import { EVIDENCE_KINDS, EvidenceRouter, SourceLabel } from "./components/evidence";
 import type { EvidenceSpec } from "./components/evidence";
+import { AppScene } from "./components/capture";
+import type { AppSpec } from "./components/capture";
 
 // Load Space Grotesk font for cinematic typography
 const { fontFamily } = loadSpaceGrotesk(["400", "700"]);
@@ -295,6 +297,8 @@ interface Cut {
   presenterSide?: "left" | "right";
   // Evidence scenes (types in EVIDENCE_KINDS) and the source line on any sourced image or clip
   evidence?: EvidenceSpec;
+  // Imitation app screen with a camera operator (type: "app_scene")
+  app?: AppSpec;
   sourceLabel?: string;
 }
 
@@ -661,6 +665,10 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
           backdropColor={theme.backgroundColor || "#0F172A"}
         />
       );
+    }
+
+    if (cut.type === "app_scene" && cut.app) {
+      return <AppScene app={cut.app} accentColor={accent} />;
     }
 
     // Explicit component types — use theme-derived defaults for colors

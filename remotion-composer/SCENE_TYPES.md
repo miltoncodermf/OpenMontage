@@ -40,6 +40,34 @@ All five take one `evidence` object, built from the asset record by `lib/evidenc
 
 Optional: `highlightAt` (seconds), `zoom`, `handle`. Any `sourced_image` or `sourced_clip` cut shows `sourceLabel` in the same place.
 
+### App scenes (imitation screens with a camera operator)
+
+`type: "app_scene"` with `app: {template, content, steps}`. Every time is `at`, in seconds from the start of the scene, so an action can sit exactly on its cue word. The camera follows typing and streaming text on its own. Fill the content with **true** output, code and files, never invented results. `lib/app_scene.app_problems(app, duration)` must return `[]`. Types: `src/components/capture/types.ts`.
+
+| `template` | `content` | Targets for steps |
+|---|---|---|
+| `chat` | `title`, `messages[{role, text, at, seconds}]`; user text is typed before `at`, assistant text streams from `at` | `message:N`, `composer` |
+| `editor` | `file`, `files[]`, `language`, `code` (17 lines of 68 characters), `type{from, to, at, seconds}` | `line:N`, `file:NAME` |
+| `terminal` | `title`, `prompt`, `lines[{kind: cmd or out, text, at, seconds}]` | `line:N` |
+| `browser` | `url`, `title`, `image`, `regions{name: rect 0-1}`, `typeAt` | `address`, `page`, region names |
+| `repo` | `owner`, `repo`, `description`, `stars`, `files[{name, note, dir}]`, `readme[]` | `repo`, `description`, `stars`, `code_button`, `files`, `file:NAME`, `readme` |
+| `dashboard` | `title`, `tiles[{label, value, at}]`, `bars[{label, value, at}]`, `barsTitle` | `tile:N`, `bars`, `bar:N` |
+| `windows` | `windows[{title, at, image or lines, x, y, w, h}]` (0-1 of the frame) | `window:N` |
+| `control` | `control` (`toggle`, `button`, `field`), `label`, `value`, `at` | `control` |
+| `before_after` | `before`, `after`, `beforeLabel`, `afterLabel`, `at`, `seconds` | `before`, `after` |
+
+| Step | Effect |
+|---|---|
+| `focus` `{target, seconds, label, zoom}` | Pushes in, draws a box and dims the rest |
+| `click` `{target}` | The pointer glides there and clicks at `at` |
+| `keys` `{keys[]}` | Keycaps, for shortcuts |
+| `badge` `{n, text}` | Step number and name |
+| `note` `{target, text}` | Pointer label under a target |
+| `speed` `{text}` | A tag such as "▶▶ 4×" for sped-up work |
+| `wide` | Pulls back |
+
+End on the receipt: the last `focus` holds the key line or result until the scene ends.
+
 ---
 
 ## Overlay types (`overlay.type`)
