@@ -10,4 +10,5 @@
 4. Caption sync: timestamps monotonic, inside audio bounds, matching speech.
 5. Diagram legibility via the validator (≥ 28 px labels, ≥ 44 px titles, ≥ 4.5:1, ≤ 7 nodes).
 6. **No-fixture check:** no asset path with `TEST_ONLY_` or `tests/fixtures`; presenter assets are beautified-twin assets or the presenter is honestly absent.
-7. Write `artifacts/final_review.json` honestly. If a check was not run, say "not run". Never override a failing status.
+7. **Online material:** `lib/evidence.vetting_problems(asset_manifest, project_dir)` returns `[]`, and the source label is readable on a frame of every evidence, photo and clip scene.
+8. Write `artifacts/final_review.json` honestly. If a check was not run, say "not run". Never override a failing status.

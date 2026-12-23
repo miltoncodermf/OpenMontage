@@ -26,6 +26,63 @@ When you add a new component, append it here and in `src/components/index.ts`.
 | **`terminal_scene`** | **`TerminalScene`** | **`steps`** (list of cmd/out/pause/pill) | **`terminalTitle`, `prompt`, `accentColor`** | **Synthetic terminal animation — NO real capture needed. See [`.agents/skills/synthetic-screen-recording/SKILL.md`](../.agents/skills/synthetic-screen-recording/SKILL.md)** |
 | **`screenshot_scene`** | **`ScreenshotScene`** | **`backgroundImage`** (path in `public/`), **`screenshotSteps`** (list of overlays) | **`screenshotSize` (natural px w/h), `cursorStartAt`, `accentColor`** | **Approach-1 synthetic UI — drop any screenshot, animate scripted overlays on top (cursor, click_pulse, type_into, bubble_append, typing_dots, highlight_box, callout_balloon). Viewer-indistinguishable from a real recording for 15–30s focused demos. Coordinates are normalized (0–1) against the contain-fit rect. See [`.agents/skills/synthetic-ui-recording/SKILL.md`](../.agents/skills/synthetic-ui-recording/SKILL.md) (planned).** |
 
+### Evidence scenes (online material, always with a source label)
+
+All five take one `evidence` object, built from the asset record by `lib/evidence.evidence_props`; do not write it by hand. In a scene plan, set `visual_type` and name the asset in `asset_requirements`.
+
+| `type` | Shows | Needs |
+|---|---|---|
+| `evidence_scene` | The captured web page; the camera pushes in and a highlighter runs along the quoted sentence | `image`, `boxes`, `label` |
+| `document_page` | The same, for a PDF page on a desk | `image`, `boxes`, `label` |
+| `article_card` | Outlet, headline, author and date re-set large, beside the page | `headline`, `outlet`, `label` |
+| `quote_card` | One quotation, word by word (also for a right of reply) | `quote`, `label` |
+| `social_post` | A post re-set as a card | `quote`, `author`, `label` |
+
+Optional: `highlightAt` (seconds), `zoom`, `handle`. Any `sourced_image` or `sourced_clip` cut shows `sourceLabel` in the same place.
+
+### App scenes (imitation screens with a camera operator)
+
+`type: "app_scene"` with `app: {template, content, steps}`. Every time is `at`, in seconds from the start of the scene, so an action can sit exactly on its cue word. The camera follows typing and streaming text on its own. Fill the content with **true** output, code and files, never invented results. `lib/app_scene.app_problems(app, duration)` must return `[]`. Types: `src/components/capture/types.ts`.
+
+| `template` | `content` | Targets for steps |
+|---|---|---|
+| `chat` | `title`, `messages[{role, text, at, seconds}]`; user text is typed before `at`, assistant text streams from `at` | `message:N`, `composer` |
+| `editor` | `file`, `files[]`, `language`, `code` (17 lines of 68 characters), `type{from, to, at, seconds}` | `line:N`, `file:NAME` |
+| `terminal` | `title`, `prompt`, `lines[{kind: cmd or out, text, at, seconds}]` | `line:N` |
+| `browser` | `url`, `title`, `image`, `regions{name: rect 0-1}`, `typeAt` | `address`, `page`, region names |
+| `repo` | `owner`, `repo`, `description`, `stars`, `files[{name, note, dir}]`, `readme[]` | `repo`, `description`, `stars`, `code_button`, `files`, `file:NAME`, `readme` |
+| `dashboard` | `title`, `tiles[{label, value, at}]`, `bars[{label, value, at}]`, `barsTitle` | `tile:N`, `bars`, `bar:N` |
+| `windows` | `windows[{title, at, image or lines, x, y, w, h}]` (0-1 of the frame) | `window:N` |
+| `control` | `control` (`toggle`, `button`, `field`), `label`, `value`, `at` | `control` |
+| `before_after` | `before`, `after`, `beforeLabel`, `afterLabel`, `at`, `seconds` | `before`, `after` |
+
+| Step | Effect |
+|---|---|
+| `focus` `{target, seconds, label, zoom}` | Pushes in, draws a box and dims the rest |
+| `click` `{target}` | The pointer glides there and clicks at `at` |
+| `keys` `{keys[]}` | Keycaps, for shortcuts |
+| `badge` `{n, text}` | Step number and name |
+| `note` `{target, text}` | Pointer label under a target |
+| `speed` `{text}` | A tag such as "▶▶ 4×" for sped-up work |
+| `wide` | Pulls back |
+
+End on the receipt: the last `focus` holds the key line or result until the scene ends.
+
+### Motion graphics
+
+`type: "graphic_scene"` with `graphic: {template, content, source}`. Every `at` is in seconds from the start of the scene. `source` is printed on screen and required for everything but `chapter` and `roadmap`. `lib/graphic_scene.graphic_problems(graphic, duration)` must return `[]`. `tone` is `warm`, `cool`, `wet`, `dry` or `accent`. Types: `src/components/graphics/types.ts`.
+
+| `template` | `content` |
+|---|---|
+| `map` | `centerLon` (180 for the Pacific), `views[{at, lon, lat, zoom}]`, `areas[{bounds: [w, s, e, n], tone, at, label, until, to{bounds, at, seconds}}]`, `arrows[{from, to, at, label, until, weak}]`, `countries[{name, tone, at, label}]`, `points[{lon, lat, label, at}]` |
+| `line_chart` | `title`, `unit`, `yMin`, `yMax`, `yTicks`, `xTicks[[x, text]]`, `series[{name, points, at, seconds, tone, quiet}]`, `threshold{y, label, at}`, `marks[{x, y, label, at}]` |
+| `bar_chart` | `title`, `unit`, `decimals`, `bars[{label, value, at, tone}]` (from zero) |
+| `big_number` | `value`, `from`, `decimals`, `prefix`, `suffix`, `label`, `at`, `seconds`, `compare{text, at}` |
+| `scale` | `title`, `unit`, `items[{label, value, at, tone}]` as circles with true areas |
+| `chapter` | `number`, `total`, `title` |
+| `roadmap` | `title`, `steps[]`, `current`, `at` |
+| `claim` | `claim`, `status` (`confirmed`, `likely`, `disputed`, `false`), `at`, `reason` |
+
 ---
 
 ## Overlay types (`overlay.type`)

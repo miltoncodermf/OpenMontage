@@ -35,6 +35,7 @@ correctly if it wants to, but no attribution is legally required.
 from __future__ import annotations
 
 import re
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Optional
 
@@ -164,11 +165,9 @@ class ArchiveOrgSource:
             if not docs:
                 continue
 
-            out: list[Candidate] = []
-            for doc in docs:
-                cand = self._hydrate_candidate(doc, filters)
-                if cand is not None:
-                    out.append(cand)
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                hydrated = list(pool.map(lambda doc: self._hydrate_candidate(doc, filters), docs))
+            out = [cand for cand in hydrated if cand is not None]
             if out:
                 return out
 
@@ -396,6 +395,7 @@ class ArchiveOrgSource:
             source_tags=source_tags,
             thumbnail_url=f"https://archive.org/services/img/{identifier}",
             extra={
+                "title": title,
                 "collection": collection,
                 "date": _to_text(doc.get("date")),
                 "format": picked.get("format"),
@@ -532,12 +532,11 @@ def _to_text(value: Any) -> str:
 def _license_from_collection(collection: str) -> str:
     """Infer licence text from a collection name when no licenseurl is set.
 
-    Prelinger items are universally public domain; broader opensource
-    collections usually are too but we're less sure, so we hedge.
+    Prelinger items are public domain. The open collections take uploads
+    from anyone, re-posted social media clips included, so an item there
+    that states no licence has none we can rely on.
     """
     col = collection.lower()
     if "prelinger" in col:
         return "Public Domain (Prelinger Archives)"
-    if "home_movies" in col:
-        return "Public Domain (archive.org home movies)"
-    return "Public Domain / CC (archive.org — verify per item)"
+    return "Not stated (see the archive.org item page)"

@@ -42,7 +42,7 @@ def test_wikimedia_search_query_respects_kind():
 
     image_cascade = _build_search_queries("rain city", "image")
     assert image_cascade[0][0] == "full"
-    assert image_cascade[0][1].startswith("filetype:image")
+    assert image_cascade[0][1].startswith("filetype:bitmap ")
 
     any_cascade = _build_search_queries("rain city", "any")
     assert any_cascade[0][0] == "full"

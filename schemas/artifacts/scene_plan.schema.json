@@ -175,7 +175,14 @@
                         "timeline",
                         "code_walkthrough",
                         "text_card",
-                        "stat_card"
+                        "stat_card",
+                        "evidence_scene",
+                        "article_card",
+                        "quote_card",
+                        "social_post",
+                        "document_page",
+                        "app_scene",
+                        "graphic_scene"
                       ]
                     },
                     "visual_reason": { "type": "string" },
@@ -245,6 +252,9 @@
                     },
                     "screenshot_spec": { "type": "object" },
                     "chart_spec": { "type": "object" },
+                    "app_spec": { "type": "object", "description": "app_scene beats: {template, content, steps}; see remotion-composer/SCENE_TYPES.md. Images are named by asset id. Checked by lib/app_scene.app_problems." },
+                    "graphic_spec": { "type": "object", "description": "graphic_scene beats: {template, content, source}; see remotion-composer/SCENE_TYPES.md. Checked by lib/graphic_scene.graphic_problems." },
+                    "evidence_spec": { "type": "object", "description": "Options for evidence beats: headline, quote, highlight_at_seconds, zoom, handle, avatar_text. Source fields always come from the asset record." },
                     "animation": { "type": "object" },
                     "transition_in": { "type": "string" },
                     "transition_out": { "type": "string" },

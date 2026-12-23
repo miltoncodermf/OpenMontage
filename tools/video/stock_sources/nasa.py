@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import quote, urlparse, urlunparse
@@ -105,12 +106,10 @@ class NasaSource:
         data = r.json()
         items = ((data.get("collection") or {}).get("items") or [])
 
-        out: list[Candidate] = []
-        for item in items:
-            cand = self._hydrate_candidate(item, filters)
-            if cand is not None:
-                out.append(cand)
-        return out
+        # One small manifest request per hit; asking a few at a time cuts a 20-hit search from ~20 s to a few seconds.
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            hydrated = pool.map(lambda item: self._hydrate_candidate(item, filters), items)
+            return [cand for cand in hydrated if cand is not None]
 
     def download(self, candidate: Candidate, out_path: Path) -> Path:
         """Stream the candidate's file to `out_path`.
@@ -236,6 +235,10 @@ class NasaSource:
             source_tags=source_tags,
             thumbnail_url=thumbnail_url,
             extra={
+                "title": title,
+                "date": meta.get("date_created"),
+                "description": description,
+                "files": file_urls,
                 "center": meta.get("center"),
                 "date_created": meta.get("date_created"),
                 "secondary_creator": meta.get("secondary_creator"),

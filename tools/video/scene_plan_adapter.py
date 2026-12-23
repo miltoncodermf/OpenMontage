@@ -6,9 +6,14 @@ from the canonical Scene Plan IR v2.0 to Remotion component props.
 
 from __future__ import annotations
 
+import copy
 import logging
 from pathlib import Path
 from typing import Any
+
+from lib.app_scene import app_problems
+from lib.evidence import EVIDENCE_VISUAL_TYPES, evidence_props, is_online, source_label
+from lib.graphic_scene import graphic_problems
 
 logger = logging.getLogger("openmontage.scene_plan_adapter")
 
@@ -29,6 +34,26 @@ class ScenePlanAdapter:
             "background": "#0F172A",
             "surface": "#1E293B",
         }
+
+    def _app_props(self, beat: dict[str, Any], beat_id: str, asset_by_id: dict[str, Any], cut: dict[str, Any]) -> dict[str, Any]:
+        """Copy the beat's app_spec, replacing asset ids by file paths and labelling anything that came from the web."""
+        app = copy.deepcopy(beat.get("app_spec") or {})
+        content = app.get("content") or {}
+        labels = []
+        for holder in [content, *(content.get("windows") or [])]:
+            for key in ("image", "before", "after"):
+                if not holder.get(key):
+                    continue
+                asset = asset_by_id.get(holder[key])
+                if asset is None:
+                    raise ValueError(f"beat '{beat_id}' (app_scene): no asset '{holder[key]}' in the asset_manifest")
+                path = Path(asset["path"])
+                holder[key] = str(path if path.is_absolute() or not self.project_dir else (self.project_dir / path).resolve())
+                if is_online(asset) and source_label(asset) not in labels:
+                    labels.append(source_label(asset))
+        if labels:
+            cut["sourceLabel"] = " | ".join(labels)
+        return app
 
     def compile(
         self,
@@ -300,6 +325,8 @@ class ScenePlanAdapter:
                         vp = str((self.project_dir / vp).resolve())
                     cut["source"] = vp
                     start_at = float(beat["source_in_seconds"]) if beat.get("source_in_seconds") is not None else source_offsets.get(vp, 0.0)
+                    if is_online(asset):
+                        cut["sourceLabel"] = source_label(asset)
                     cut["source_in_seconds"] = round(start_at, 3)
                     source_offsets[vp] = start_at + actual_beat_dur
                     meaningful_visual_duration_s += actual_beat_dur
@@ -316,8 +343,42 @@ class ScenePlanAdapter:
                     if self.project_dir and not Path(ip).is_absolute():
                         ip = str((self.project_dir / ip).resolve())
                     cut["source"] = ip
+                    cut["sourceLabel"] = source_label(asset)
                     cut["animation"] = beat.get("animation", {}).get("kind", "ken-burns")
                     meaningful_visual_duration_s += actual_beat_dur
+
+                elif v_type in EVIDENCE_VISUAL_TYPES:
+                    req_ids = [r if isinstance(r, str) else (r.get("id") or r.get("type")) for r in reqs]
+                    asset = next((asset_by_id[r] for r in req_ids if r in asset_by_id), None)
+                    if asset is None or not is_online(asset):
+                        raise ValueError(f"beat '{beat_id}' ({v_type}) names no online asset from the asset_manifest")
+                    cut["type"] = v_type
+                    cut["evidence"] = evidence_props(asset, beat.get("evidence_spec") or {}, self.project_dir, v_type)
+                    meaningful_visual_duration_s += actual_beat_dur
+                    if pip_requested and presenter_path:
+                        _count_presenter(presenter_path, actual_beat_dur)
+
+                elif v_type == "app_scene":
+                    app = self._app_props(beat, beat_id, asset_by_id, cut)
+                    bad = app_problems(app, actual_beat_dur)
+                    if bad:
+                        raise ValueError(f"beat '{beat_id}' (app_scene): {'; '.join(bad)}")
+                    cut["type"] = "app_scene"
+                    cut["app"] = app
+                    meaningful_visual_duration_s += actual_beat_dur
+                    if pip_requested and presenter_path:
+                        _count_presenter(presenter_path, actual_beat_dur)
+
+                elif v_type == "graphic_scene":
+                    graphic = beat.get("graphic_spec") or {}
+                    bad = graphic_problems(graphic, actual_beat_dur)
+                    if bad:
+                        raise ValueError(f"beat '{beat_id}' (graphic_scene): {'; '.join(bad)}")
+                    cut["type"] = "graphic_scene"
+                    cut["graphic"] = graphic
+                    meaningful_visual_duration_s += actual_beat_dur
+                    if pip_requested and presenter_path:
+                        _count_presenter(presenter_path, actual_beat_dur)
 
                 elif v_type == "screen_recording":
                     cut["type"] = "video"

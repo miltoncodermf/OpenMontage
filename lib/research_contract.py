@@ -12,6 +12,7 @@ from typing import Any
 
 RIGHTS_FIELDS = ("rights_status", "license", "source_url", "attribution", "retrieved_at")
 SOURCED_ASSET_TYPES = {"sourced_image", "sourced_clip"}
+RIGHTS_CHECKED_TYPES = SOURCED_ASSET_TYPES | {"web_evidence"}
 # Reference-video analysis only: these tools may never be the origin of a clip used in the video (D13).
 REFERENCE_ONLY_TOOLS = {"video_downloader", "transcript_fetcher"}
 
@@ -67,7 +68,7 @@ def asset_rights_problems(asset_manifest: dict[str, Any]) -> list[str]:
     problems = []
     for a in asset_manifest.get("assets", []):
         kind = a.get("asset_type") or a.get("type")
-        if kind in SOURCED_ASSET_TYPES:
+        if kind in RIGHTS_CHECKED_TYPES:
             missing = [f for f in RIGHTS_FIELDS if not a.get(f)]
             if missing:
                 problems.append(f"{a.get('asset_id') or a.get('id')}: missing rights fields {missing}")

@@ -79,6 +79,7 @@ stages:
       - scene_detect
       - frame_sampler
       - sandbox_capture         # self-captured URL screenshots / evidence
+      - web_evidence            # headless capture of a public page/PDF with the quoted sentence highlighted
       - pexels_image            # open-licensed stills (needs PEXELS_API_KEY; check get_status)
       - pixabay_image           # open-licensed stills (needs PIXABAY_API_KEY; check get_status)
       - direct_clip_search      # archive/open footage discovery
@@ -162,6 +163,8 @@ stages:
       - gemini_omni_video
       - diagram_gen
       - screenshot_import
+      - web_evidence
+      - footage_scout           # short muted clips from no-key libraries, matched to a narration line
       - sourced_image_import    # rights-checked import of one approved open-licensed still by URL
       - screen_recording_import
       - script_aligner
@@ -186,6 +189,7 @@ stages:
       - Word timings come from script-anchored alignment (asr_anchored); alignment_method is stated (heuristic fallback flagged)
       - Presenter assets are beautified-twin assets from the presenter profile, or presenter_status is skipped_failed with a reason (never a fixture)
       - Visual assets (diagrams, screen captures, broll) satisfied for every visual beat
+      - Every online asset is labelled, on point for its line, and approved by the owner on the vetting sheet
     success_criteria:
       - Schema-valid asset_manifest artifact containing audio and visual assets
       - All media files exist, are confined to project, and verified by ffprobe

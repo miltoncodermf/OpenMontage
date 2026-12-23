@@ -39,6 +39,12 @@ import { PresenterFullScreen } from "./components/PresenterFullScreen";
 import type { PresenterBackdropSpec } from "./components/PresenterBackdrop";
 import { PresenterPip } from "./components/PresenterPip";
 import { PresenterScreenSplit } from "./components/PresenterScreenSplit";
+import { EVIDENCE_KINDS, EvidenceRouter, SourceLabel } from "./components/evidence";
+import type { EvidenceSpec } from "./components/evidence";
+import { AppScene } from "./components/capture";
+import type { AppSpec } from "./components/capture";
+import { GraphicScene } from "./components/graphics";
+import type { GraphicSpec } from "./components/graphics";
 
 // Load Space Grotesk font for cinematic typography
 const { fontFamily } = loadSpaceGrotesk(["400", "700"]);
@@ -291,6 +297,13 @@ interface Cut {
   presenterLabel?: string;
   splitRatio?: number;
   presenterSide?: "left" | "right";
+  // Evidence scenes (types in EVIDENCE_KINDS) and the source line on any sourced image or clip
+  evidence?: EvidenceSpec;
+  // Imitation app screen with a camera operator (type: "app_scene")
+  app?: AppSpec;
+  // Maps, charts, numbers and structure cards that build on cue (type: "graphic_scene")
+  graphic?: GraphicSpec;
+  sourceLabel?: string;
 }
 
 interface Overlay {
@@ -622,6 +635,11 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
   const accent = cut.accentColor || theme.accentColor;
 
   const renderCore = (): React.ReactElement => {
+    // 0. Evidence scenes carry their own source label
+    if (cut.type && EVIDENCE_KINDS.includes(cut.type) && cut.evidence) {
+      return <EvidenceRouter kind={cut.type} spec={cut.evidence} accentColor={accent} headingFont={theme.headingFont} />;
+    }
+
     // 1. Diagram scene (type: "diagram")
     if (cut.type === "diagram" && cut.diagramSpec) {
       return maybeWrapWithBg(
@@ -651,6 +669,14 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
           backdropColor={theme.backgroundColor || "#0F172A"}
         />
       );
+    }
+
+    if (cut.type === "app_scene" && cut.app) {
+      return <AppScene app={cut.app} accentColor={accent} />;
+    }
+
+    if (cut.type === "graphic_scene" && cut.graphic) {
+      return <GraphicScene graphic={cut.graphic} accentColor={accent} headingFont={theme.headingFont} />;
     }
 
     // Explicit component types — use theme-derived defaults for colors
@@ -840,7 +866,12 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
     return <TextCard text={cut.text || cut.id} color={textColor} backgroundColor={bgColor} />;
   };
 
-  const coreElement = renderCore();
+  const coreElement = cut.sourceLabel ? (
+    <AbsoluteFill>
+      {renderCore()}
+      <SourceLabel text={cut.sourceLabel} />
+    </AbsoluteFill>
+  ) : renderCore();
 
   // If presenter screen split is requested
   if (cut.type === "presenter_screen_split" && cut.presenterVideo) {

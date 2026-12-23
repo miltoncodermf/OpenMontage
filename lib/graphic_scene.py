@@ -1,0 +1,157 @@
+"""Check a ``graphic_scene`` (map, chart, number, chapter card and so on) before it is rendered: source, cues, pace, fit.
+
+Mirrors ``remotion-composer/src/components/graphics/``. All times are seconds from the start of the scene.
+"""
+
+from __future__ import annotations
+
+import json
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+TEMPLATES = ("map", "line_chart", "bar_chart", "big_number", "scale", "chapter", "roadmap", "claim")
+NEEDS_SOURCE = {"map", "line_chart", "bar_chart", "big_number", "scale", "claim"}
+CLAIM_STATUS = ("confirmed", "likely", "disputed", "false")
+MAX_GAP = {"map": 4.0, "line_chart": 3.0, "bar_chart": 3.0}  # seconds without a new element; 7.0 for the rest
+MAX_STILL_SECONDS = 7.0
+SOURCE_MAX_CHARS = 75
+_ATLAS = Path(__file__).resolve().parents[1] / "remotion-composer/node_modules/world-atlas/countries-110m.json"
+
+
+@lru_cache(maxsize=1)
+def country_names() -> frozenset[str]:
+    """Names the offline map knows; empty when the npm packages are not installed."""
+    if not _ATLAS.is_file():
+        return frozenset()
+    shapes = json.loads(_ATLAS.read_text(encoding="utf-8"))["objects"]["countries"]["geometries"]
+    return frozenset(s["properties"]["name"] for s in shapes)
+
+
+def events(graphic: dict[str, Any]) -> list[tuple[float, float]]:
+    """(start, end) of everything that moves or appears."""
+    t, c = graphic["template"], graphic["content"]
+    if t == "map":
+        views = sorted(c["views"], key=lambda v: v["at"])
+        out = [(0.0, 0.0)] + [(v["at"], v["at"] + (v.get("seconds") or 1.4)) for v in views[1:]]
+        for a in c.get("areas") or []:
+            out.append((a["at"], a["at"] + 0.5))
+            if a.get("to"):
+                out.append((a["to"]["at"], a["to"]["at"] + a["to"]["seconds"]))
+        out += [(x["at"], x["at"] + 0.7) for key in ("arrows", "countries", "points") for x in c.get(key) or []]
+        return out + [(x["until"], x["until"] + 0.4) for key in ("areas", "arrows") for x in c.get(key) or [] if x.get("until") is not None]
+    if t == "line_chart":
+        out = [(s["at"], s["at"] + s["seconds"]) for s in c["series"]]
+        out += [(m["at"], m["at"] + 0.6) for m in c.get("marks") or []]
+        return out + ([(c["threshold"]["at"], c["threshold"]["at"] + 0.8)] if c.get("threshold") else [])
+    if t == "bar_chart":
+        return [(b["at"], b["at"] + 0.9) for b in c["bars"]]
+    if t == "big_number":
+        out = [(c["at"], c["at"] + (c.get("seconds") or 1.4))]
+        return out + ([(c["compare"]["at"], c["compare"]["at"] + 0.5)] if c.get("compare") else [])
+    if t == "scale":
+        return [(i["at"], i["at"] + 0.6) for i in c["items"]]
+    if t == "chapter":
+        return [(0.0, 1.0)]
+    if t == "roadmap":
+        return [(c["at"], c["at"] + 1.2)]
+    return [(c["at"], c["at"] + 0.4)]
+
+
+def graphic_problems(graphic: dict[str, Any], duration: float) -> list[str]:
+    """Return what is wrong with the scene; ``[]`` means it can be rendered."""
+    template = graphic.get("template")
+    if template not in TEMPLATES:
+        return [f"unknown template {template!r}; use one of {', '.join(TEMPLATES)}"]
+    problems: list[str] = []
+    source = str(graphic.get("source") or "")
+    if template in NEEDS_SOURCE and not source.strip():
+        problems.append("source: say where the facts come from, with a date")
+    if len(source) > SOURCE_MAX_CHARS:
+        problems.append(f"source: longer than {SOURCE_MAX_CHARS} characters")
+    try:
+        moves = sorted(events(graphic))
+        problems += _content_problems(template, graphic["content"])
+    except (KeyError, TypeError, IndexError) as exc:
+        return [*problems, f"{template}: content is missing or malformed: {exc}"]
+
+    late = [round(b, 2) for a, b in moves if b > duration + 0.05]
+    if late:
+        problems.append(f"still building when the scene ends ({duration:.1f}s): {late}")
+    limit, reach = MAX_GAP.get(template, MAX_STILL_SECONDS), 0.0
+    for a, b in moves:
+        if a - reach > limit + 0.05:
+            problems.append(f"nothing new from {reach:.1f}s to {a:.1f}s (at most {limit:g}s)")
+        reach = max(reach, b)
+    if duration - reach > limit + 0.05:
+        problems.append(f"nothing new from {reach:.1f}s to the end (at most {limit:g}s)")
+    return problems
+
+
+def _content_problems(template: str, c: dict[str, Any]) -> list[str]:
+    problems: list[str] = []
+
+    def fits(name: str, text: str, limit: int) -> None:
+        if len(str(text)) > limit:
+            problems.append(f"{name}: longer than {limit} characters: {text!r}")
+
+    if template == "map":
+        if not c["views"]:
+            problems.append("views: at least one camera position")
+        names = country_names()
+        for x in c.get("countries") or []:
+            if names and x["name"] not in names:
+                problems.append(f"countries: the map has no {x['name']!r}")
+        for key in ("areas", "arrows", "countries", "points"):
+            for x in c.get(key) or []:
+                fits(f"{key} label", x.get("label") or "", 30)
+        for v in c["views"]:
+            if not 1 <= v["zoom"] <= 8:
+                problems.append("views: zoom is 1 to 8; there are no street-level maps")
+    elif template == "line_chart":
+        fits("title", c["title"], 52)
+        if len(c["series"]) > 4:
+            problems.append("series: at most 4 lines")
+        for s in c["series"]:
+            fits("series name", s["name"], 14)
+            xs = [p[0] for p in s["points"]]
+            if len(xs) < 2 or xs != sorted(xs):
+                problems.append(f"{s['name']}: needs at least 2 points in x order")
+            if any(not c["yMin"] <= p[1] <= c["yMax"] for p in s["points"]):
+                problems.append(f"{s['name']}: a value lies outside the axis ({c['yMin']} to {c['yMax']})")
+    elif template == "bar_chart":
+        fits("title", c["title"], 52)
+        if not 2 <= len(c["bars"]) <= 7:
+            problems.append("bars: 2 to 7")
+        for b in c["bars"]:
+            fits("bar label", b["label"], 36)
+            if b["value"] < 0:
+                problems.append(f"{b['label']}: bars start at zero, so negative values need a line chart")
+    elif template == "big_number":
+        fits("label", c["label"], 90)
+        fits("compare", (c.get("compare") or {}).get("text") or "", 70)
+    elif template == "scale":
+        fits("title", c["title"], 52)
+        if not 2 <= len(c["items"]) <= 4 or any(i["value"] <= 0 for i in c["items"]):
+            problems.append("items: 2 to 4 values above zero")
+    elif template == "chapter":
+        fits("title", c["title"], 48)
+        if not 1 <= c["number"] <= c["total"]:
+            problems.append("number: must be between 1 and total")
+    elif template == "roadmap":
+        if not 2 <= len(c["steps"]) <= 6 or not 1 <= c["current"] <= len(c["steps"]):
+            problems.append("steps: 2 to 6, and current must be one of them")
+        for s in c["steps"]:
+            fits("step", s, 26)
+    elif template == "claim":
+        fits("claim", c["claim"], 120)
+        fits("reason", c.get("reason") or "", 110)
+        if c["status"] not in CLAIM_STATUS:
+            problems.append(f"status: one of {', '.join(CLAIM_STATUS)}")
+    return problems
+
+
+def cue_problems(graphic: dict[str, Any], cues: dict[str, float], tolerance: float = 0.25) -> list[str]:
+    """``cues``: cue word -> when it is spoken, from the word timings. Something has to start within ``tolerance`` of each."""
+    starts = [a for a, _ in events(graphic)]
+    return [f"nothing starts on '{word}' at {at:.2f}s" for word, at in cues.items() if not any(abs(a - at) <= tolerance for a in starts)]
