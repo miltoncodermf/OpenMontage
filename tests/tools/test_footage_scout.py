@@ -93,7 +93,7 @@ def test_look_then_cut_gives_a_short_silent_labelled_clip(tmp_path, monkeypatch)
     assert not clip["has_audio"] and not fs.probe(clip["path"])["has_audio"]
     assert 2 <= clip["duration_seconds"] <= 4.3 and clip["width"] == 1920
     assert source_label(clip) == "P. Hoto / Fake, 2024 · CC BY 4.0"
-    assert ft.source_key(clip) == "fake_1"
+    assert ft.source_key(clip) == "fake_1@0"
     from lib.research_contract import asset_rights_problems
 
     assert asset_rights_problems({"assets": [clip]}) == []
@@ -143,3 +143,32 @@ def test_footage_problems_and_ledger(tmp_path):
     for i in range(5):
         ft.record_use(ledger, f"n{i}", [], good)
     assert ft.footage_problems(cuts, good, ledger=ft.load_ledger(ledger), video_id="v2") == []
+
+
+def test_two_shots_of_one_film_download_it_once(tmp_path, monkeypatch):
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    import requests
+
+    calls = []
+
+    class Response:
+        ok, status_code, headers = True, 200, {"Content-Length": "4"}
+
+        def __enter__(self):
+            calls.append(1)
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def iter_content(self, chunk_size):
+            time.sleep(0.1)
+            yield b"film"
+
+    monkeypatch.setattr(requests, "get", lambda *a, **k: Response())
+    cand = Candidate("fake", "once", "", "https://example.org/f.mp4", "video")
+    with ThreadPoolExecutor(2) as pool:
+        paths = list(pool.map(lambda _: fs.FootageScout()._download(cand, tmp_path, 100), range(2)))
+    assert len(calls) == 1 and paths[0] == paths[1] and paths[0].read_bytes() == b"film"

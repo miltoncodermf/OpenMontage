@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import threading
 import time
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
@@ -42,6 +43,7 @@ MAX_ANALYSIS_SECONDS = 300
 SHOTS_PER_FILM = 12
 DOWNLOAD_SECONDS = 60
 USER_AGENT = "OpenMontage/1.0 (https://github.com/calesthio/OpenMontage)"
+_FILM_LOCKS: dict[str, threading.Lock] = {}
 CUT_JUMP = 22.0  # mean grey-level change between two analysis frames that counts as a cut
 
 
@@ -121,6 +123,11 @@ def _shot_sheet(cells: list[tuple[str, Any, str]], out: Path, columns: int = 4) 
     return out
 
 
+def _shot_key(clip_id: str, shot: dict[str, Any]) -> str:
+    """One film can lend several different shots, so reuse is tracked per shot."""
+    return f"{clip_id}@{shot['start']:.0f}"
+
+
 def _load_shots(out_dir: Path) -> dict[str, Any]:
     path = out_dir / "shots.json"
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
@@ -158,6 +165,7 @@ class FootageScout(BaseTool):
                     "properties": {
                         "shot": {"type": "string", "description": "Shot id from the sheet, e.g. flood-7."},
                         "asset_id": {"type": "string"},
+                        "representational": {"type": "boolean", "description": "True when it shows the kind of thing, not the event the line is about."},
                         "offset_seconds": {"type": "number", "description": "Start this much later inside the shot."},
                     },
                 },
@@ -180,7 +188,7 @@ class FootageScout(BaseTool):
             },
             "sources": {"type": "array", "items": {"type": "string"}, "description": f"Default: {', '.join(NO_KEY_SOURCES)}."},
             "films_per_brief": {"type": "integer", "default": 3, "minimum": 1, "maximum": 5},
-            "exclude_source_keys": {"type": "array", "items": {"type": "string"}, "description": "Footage already used (see lib/footage.load_ledger)."},
+            "exclude_source_keys": {"type": "array", "items": {"type": "string"}, "description": "Shots already used, from lib/footage.load_ledger."},
         },
     }
     resource_profile = ResourceProfile(cpu_cores=2, ram_mb=1024, vram_mb=0, disk_mb=3000, network_required=True)
@@ -222,8 +230,7 @@ class FootageScout(BaseTool):
             entry: dict[str, Any] = {"id": brief["id"], "found": len(found[brief["id"]]), "refused": [], "films": [], "shots": []}
             usable = []
             for c in found[brief["id"]]:
-                reason = "already used" if c.clip_id in used else rights_problem(c.license, policy)
-                if reason:
+                if reason := rights_problem(c.license, policy):
                     entry["refused"].append({"clip_id": c.clip_id, "reasons": [reason]})
                 else:
                     usable.append(c)
@@ -247,6 +254,7 @@ class FootageScout(BaseTool):
                 shots = steady_shots(grey_frames(raw), shortest)
                 if not shots:
                     raise ValueError("no steady shot without a cut")
+                shots = [s for s in shots if _shot_key(cand.clip_id, s) not in used]
                 step = max(1.0, len(shots) / SHOTS_PER_FILM)
                 shots = [shots[int(k * step)] for k in range(min(len(shots), SHOTS_PER_FILM))]
                 return [{**shot, "thumb": _still(raw, shot["start"] + shot["seconds"] / 2)} for shot in shots]
@@ -262,7 +270,7 @@ class FootageScout(BaseTool):
             if isinstance(shots, str):
                 entry["refused"].append({"clip_id": cand.clip_id, "reasons": [shots]})
                 continue
-            entry["films"].append({"source_key": cand.clip_id, "title": cand.extra.get("title") or cand.source_tags[:80], "url": cand.source_url})
+            entry["films"].append({"film": cand.clip_id, "title": cand.extra.get("title") or cand.source_tags[:80], "url": cand.source_url})
             for shot in shots:
                 thumb, sid = shot.pop("thumb"), f"{brief['id']}-{len(entry['shots']) + 1}"
                 entry["shots"].append(sid)
@@ -355,7 +363,7 @@ class FootageScout(BaseTool):
         return {
             "asset_id": aid, "id": aid, "asset_type": "sourced_clip", "type": "video", "path": str(out),
             "provider_id": self.name, "runtime": "local", "source_type": "sourced", "source_tool": self.name,
-            "source_key": cand.clip_id, "source_url": cand.source_url, "download_url": cand.download_url,
+            "source_key": _shot_key(cand.clip_id, shot), "source_url": cand.source_url, "download_url": cand.download_url,
             "title": str(cand.extra.get("title") or "")[:160], "supports_line": shot["line"],
             "rights_status": rights_class(cand.license), "license": short_license(cand.license), "license_source": cand.license,
             "attribution": f"{credit}, {year}" if year else credit, "footage_year": year,
@@ -363,10 +371,14 @@ class FootageScout(BaseTool):
             "source_start_seconds": round(start, 2), "motion": shot["motion"],
             "duration_seconds": round(made["duration"], 2), "width": made["width"], "height": made["height"],
             "source_width": info["width"], "has_audio": made["has_audio"], "sha256": sha256_of(out),
-            "warnings": notes, "cost_estimate_usd": 0.0, "actual_cost_usd": 0.0,
+            "representational": bool(pick.get("representational")), "warnings": notes, "cost_estimate_usd": 0.0, "actual_cost_usd": 0.0,
         }
 
     def _download(self, cand: Any, raw_dir: Path, max_bytes: int, preview: bool = False) -> Path:
+        with _FILM_LOCKS.setdefault(cand.clip_id, threading.Lock()):  # two shots of one film: fetch it once
+            return self._fetch(cand, raw_dir, max_bytes, preview)
+
+    def _fetch(self, cand: Any, raw_dir: Path, max_bytes: int, preview: bool) -> Path:
         """Fetch one version within the size and time limits.
 
         NASA offers several sizes and its masters can be gigabytes: a small one is enough to look at, "large" to cut from.

@@ -141,10 +141,10 @@ def vetting_problems(asset_manifest: dict[str, Any], project_dir: Path | str | N
 
 
 def build_vetting_sheet(asset_manifest: dict[str, Any], out_path: Path | str, project_dir: Path | str | None = None,
-                        columns: int = 2, title: str = "Online material to approve") -> list[str]:
+                        columns: int = 2, title: str = "Online material to approve", first_number: int = 1) -> list[str]:
     """One phone-readable JPEG: numbered thumbnails with label, the line each supports and any warning.
 
-    Returns the asset ids in number order, so "reject 3" maps back to an asset.
+    Returns the asset ids in number order, so "reject 3" maps back to an asset. ``first_number`` continues the numbering of an earlier sheet.
     """
     from PIL import Image, ImageDraw, ImageFont
 
@@ -176,7 +176,7 @@ def build_vetting_sheet(asset_manifest: dict[str, Any], out_path: Path | str, pr
             thumb.thumbnail((cell_w, img_h))
             sheet.paste(thumb, (x + (cell_w - thumb.width) // 2, y + (img_h - thumb.height) // 2))
         draw.rectangle([x, y, x + 64, y + 56], fill="#15181D")
-        draw.text((x + 14, y + 8), str(i + 1), font=font(34), fill="#FFFFFF")
+        draw.text((x + 14, y + 8), str(i + first_number), font=font(34), fill="#FFFFFF")
         ty = y + img_h + 10
         for text, size, colour, lines in (
             (source_label(a) or "NO SOURCE LABEL", 24, "#15181D" if source_label(a) else "#B3261E", 2),
