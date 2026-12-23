@@ -42,7 +42,7 @@ const Title: React.FC<{ text: string; heading: string }> = ({ text, heading }) =
 
 const LineChart: React.FC<Skin & { content: LineChartContent }> = ({ content: c, accent, heading }) => {
   const { u, W, H, go, drift } = useScene();
-  const [L, R, T, B] = [190 * u, W - 330 * u, 230 * u, H - 210 * u];
+  const [L, R, T, B] = [190 * u, W - 330 * u, 230 * u, H - 290 * u];
   const xs = c.series.flatMap((s) => s.points.map((p) => p[0]));
   const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
   const X = (x: number) => L + ((x - x0) / (x1 - x0)) * (R - L);
@@ -113,7 +113,7 @@ const LineChart: React.FC<Skin & { content: LineChartContent }> = ({ content: c,
 const BarChart: React.FC<Skin & { content: BarChartContent }> = ({ content: c, accent, heading }) => {
   const { u, H, W, go, drift } = useScene();
   const top = Math.max(...c.bars.map((b) => b.value));
-  const row = Math.min(150 * u, (H - 420 * u) / c.bars.length);
+  const row = Math.min(150 * u, (H - 450 * u) / c.bars.length);
   return (
     <Paper accent={accent}>
       <Title text={c.title} heading={heading} />
@@ -155,11 +155,11 @@ const Scale: React.FC<Skin & { content: ScaleContent }> = ({ content: c, accent,
   const { u, pop, go, drift, W } = useScene();
   const root = c.items.map((i) => Math.sqrt(i.value));
   const gap = 90 * u;
-  const unit = Math.min((560 * u) / Math.max(...root), (W - 260 * u - gap * (root.length - 1)) / root.reduce((a, b) => a + Math.max(b, Math.max(...root) * 0.55), 0));
+  const unit = Math.min((480 * u) / Math.max(...root), (W - 260 * u - gap * (root.length - 1)) / root.reduce((a, b) => a + Math.max(b, Math.max(...root) * 0.55), 0));
   return (
     <Paper accent={accent}>
       <Title text={c.title} heading={heading} />
-      <div style={{ position: "absolute", left: 0, right: 0, top: 200 * u, bottom: 130 * u, display: "flex", justifyContent: "center", alignItems: "flex-end", gap, transform: `scale(${drift})` }}>
+      <div style={{ position: "absolute", left: 0, right: 0, top: 200 * u, bottom: 235 * u, display: "flex", justifyContent: "center", alignItems: "flex-end", gap, transform: `scale(${drift})` }}>
         {c.items.map((item, i) => {
           const d = root[i] * unit;
           return (
