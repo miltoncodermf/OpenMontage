@@ -116,7 +116,7 @@ export const OceanSection: React.FC<{ content: OceanSectionContent; accent: stri
 
   const at: Record<string, [number, number, number]> = {
     warm: [px, -0.2, DEPTH / 2], winds: [0.4, 0.72, 0.75], rise: [px + pool.width * HALF * 0.55 + 0.75, 0.72, 0.4],
-    cloud: [px, 2.35, 0], rain: [px + 1.55, 1.05, 0.3], cold: [0.75, -0.62, DEPTH / 2], fish: [1.35, -0.42, DEPTH / 2], dry_west: [-2.75, 1.25, 0], wet_east: [2.55, 0.62, 0.9],
+    cloud: [px, 2.35, 0], rain: [px + 1.55, 1.05, 0.3], cold: [0.55, -0.28, DEPTH / 2], fish: [1.35, -0.42, DEPTH / 2], dry_west: [-2.75, 1.25, 0], wet_east: [2.55, 0.62, 0.9],
   };
   const colours: Record<string, string> = { warm: "#FF7A3C", winds: "#FFFFFF", rise: "#FFC46B", cloud: "#DCE6F2", rain: "#5BB6FF", cold: "#4B8DF0", fish: "#DDEBF4", dry_west: "#E8B45A", wet_east: "#5BB6FF" };
 

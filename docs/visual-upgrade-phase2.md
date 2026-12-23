@@ -108,7 +108,7 @@ keystrokes from a sandbox recording.
 
 ## El Niño test render, first cut (23 December 2026)
 
-2:52, 35 scenes, stand-in voice, synthesised music. Measured with simple stand-ins for the Phase 1 metrics:
+2:52, 35 scenes, stand-in voice, synthesised music, captions throughout. Measured with simple stand-ins for the Phase 1 metrics:
 
 | Target | Result |
 |---|---|
