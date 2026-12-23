@@ -175,7 +175,12 @@
                         "timeline",
                         "code_walkthrough",
                         "text_card",
-                        "stat_card"
+                        "stat_card",
+                        "evidence_scene",
+                        "article_card",
+                        "quote_card",
+                        "social_post",
+                        "document_page"
                       ]
                     },
                     "visual_reason": { "type": "string" },
@@ -245,6 +250,7 @@
                     },
                     "screenshot_spec": { "type": "object" },
                     "chart_spec": { "type": "object" },
+                    "evidence_spec": { "type": "object", "description": "Options for evidence beats: headline, quote, highlight_at_seconds, zoom, handle, avatar_text. Source fields always come from the asset record." },
                     "animation": { "type": "object" },
                     "transition_in": { "type": "string" },
                     "transition_out": { "type": "string" },

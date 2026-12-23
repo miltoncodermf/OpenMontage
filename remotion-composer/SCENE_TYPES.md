@@ -26,6 +26,20 @@ When you add a new component, append it here and in `src/components/index.ts`.
 | **`terminal_scene`** | **`TerminalScene`** | **`steps`** (list of cmd/out/pause/pill) | **`terminalTitle`, `prompt`, `accentColor`** | **Synthetic terminal animation — NO real capture needed. See [`.agents/skills/synthetic-screen-recording/SKILL.md`](../.agents/skills/synthetic-screen-recording/SKILL.md)** |
 | **`screenshot_scene`** | **`ScreenshotScene`** | **`backgroundImage`** (path in `public/`), **`screenshotSteps`** (list of overlays) | **`screenshotSize` (natural px w/h), `cursorStartAt`, `accentColor`** | **Approach-1 synthetic UI — drop any screenshot, animate scripted overlays on top (cursor, click_pulse, type_into, bubble_append, typing_dots, highlight_box, callout_balloon). Viewer-indistinguishable from a real recording for 15–30s focused demos. Coordinates are normalized (0–1) against the contain-fit rect. See [`.agents/skills/synthetic-ui-recording/SKILL.md`](../.agents/skills/synthetic-ui-recording/SKILL.md) (planned).** |
 
+### Evidence scenes (online material, always with a source label)
+
+All five take one `evidence` object, built from the asset record by `lib/evidence.evidence_props`; do not write it by hand. In a scene plan, set `visual_type` and name the asset in `asset_requirements`.
+
+| `type` | Shows | Needs |
+|---|---|---|
+| `evidence_scene` | The captured web page; the camera pushes in and a highlighter runs along the quoted sentence | `image`, `boxes`, `label` |
+| `document_page` | The same, for a PDF page on a desk | `image`, `boxes`, `label` |
+| `article_card` | Outlet, headline, author and date re-set large, beside the page | `headline`, `outlet`, `label` |
+| `quote_card` | One quotation, word by word (also for a right of reply) | `quote`, `label` |
+| `social_post` | A post re-set as a card | `quote`, `author`, `label` |
+
+Optional: `highlightAt` (seconds), `zoom`, `handle`. Any `sourced_image` or `sourced_clip` cut shows `sourceLabel` in the same place.
+
 ---
 
 ## Overlay types (`overlay.type`)

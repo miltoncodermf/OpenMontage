@@ -40,3 +40,7 @@ onnx
 
 # Chatterbox voice candidates (lib/chatterbox_runner.py) are NOT installed here: chatterbox-mlx pins torch==2.8 / transformers,
 # so it lives in a dedicated venv at <model store>/chatterbox/venv (python3.12 -m venv ... && pip install chatterbox-mlx soundfile).
+
+# Web evidence (tools/capture/web_evidence.py); also run: playwright install chromium
+playwright>=1.50
+pymupdf>=1.24

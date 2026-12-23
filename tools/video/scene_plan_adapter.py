@@ -10,6 +10,8 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from lib.evidence import EVIDENCE_VISUAL_TYPES, evidence_props, is_online, source_label
+
 logger = logging.getLogger("openmontage.scene_plan_adapter")
 
 
@@ -300,6 +302,8 @@ class ScenePlanAdapter:
                         vp = str((self.project_dir / vp).resolve())
                     cut["source"] = vp
                     start_at = float(beat["source_in_seconds"]) if beat.get("source_in_seconds") is not None else source_offsets.get(vp, 0.0)
+                    if is_online(asset):
+                        cut["sourceLabel"] = source_label(asset)
                     cut["source_in_seconds"] = round(start_at, 3)
                     source_offsets[vp] = start_at + actual_beat_dur
                     meaningful_visual_duration_s += actual_beat_dur
@@ -316,8 +320,20 @@ class ScenePlanAdapter:
                     if self.project_dir and not Path(ip).is_absolute():
                         ip = str((self.project_dir / ip).resolve())
                     cut["source"] = ip
+                    cut["sourceLabel"] = source_label(asset)
                     cut["animation"] = beat.get("animation", {}).get("kind", "ken-burns")
                     meaningful_visual_duration_s += actual_beat_dur
+
+                elif v_type in EVIDENCE_VISUAL_TYPES:
+                    req_ids = [r if isinstance(r, str) else (r.get("id") or r.get("type")) for r in reqs]
+                    asset = next((asset_by_id[r] for r in req_ids if r in asset_by_id), None)
+                    if asset is None or not is_online(asset):
+                        raise ValueError(f"beat '{beat_id}' ({v_type}) names no online asset from the asset_manifest")
+                    cut["type"] = v_type
+                    cut["evidence"] = evidence_props(asset, beat.get("evidence_spec") or {}, self.project_dir, v_type)
+                    meaningful_visual_duration_s += actual_beat_dur
+                    if pip_requested and presenter_path:
+                        _count_presenter(presenter_path, actual_beat_dur)
 
                 elif v_type == "screen_recording":
                     cut["type"] = "video"

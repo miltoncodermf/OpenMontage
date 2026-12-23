@@ -247,6 +247,7 @@ def _page_to_candidate(page: dict[str, Any], filters: SearchFilters) -> Candidat
         extra={
             "mime": mime,
             "title": title,
+            "date": _meta_value(meta, "DateTimeOriginal") or _meta_value(meta, "DateTime"),
             "mediatype": info.get("mediatype"),
             "descriptionshorturl": info.get("descriptionshorturl"),
         },

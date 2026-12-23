@@ -1,0 +1,65 @@
+# Visual upgrade, Phase 2: plan and status
+
+Recovered on 23 December 2026 from the approved plan. The full report and the Phase 1 code (render metrics, sound,
+looks, hooks) are on `feat/tutorial-visual-upgrade` on the owner's Mac and are **not on GitHub yet**. Phase 2 is built
+from GitHub `main`, so it only adds files and self-contained blocks, to merge cleanly with that branch later. Anything
+that needs Phase 1 (the render gate, looks, music bed) waits for the merge.
+
+## Order
+
+| Step | What | Status |
+|---|---|---|
+| WS4 | Web evidence with source labels, vetting sheet, stricter photo choice | Built; not yet tried on real sites |
+| WS5 | Screen scenes that move, app imitations | Next |
+| WS7 | Stock and archive footage through the no-key connectors | |
+| WS6 | Maps, chart builds, counting numbers, chapter cards | |
+| Test render | New topic: this year's El Niño and its impact | |
+| WS10 | Variety, fact and policy checks | If budget remains |
+
+WS8 (AI images) and WS9 (news and science modes) are deferred.
+
+## Owner decisions
+
+- Third-party material is allowed if cited: short, muted, labelled, and approved one by one.
+- The hidden browser reads public pages only, with no logins and an empty profile.
+- New npm packages allowed: `shiki`, `@remotion/three`. No street-level maps.
+- Mark a video as AI-altered when realistic AI scenes or the twin appear. No twin on finance, legal or health topics.
+- Photos must be on point and current. A picture that needs the narration to make sense is refused.
+- After the new-topic render, the render gate becomes blocking (`gate.mode` in the Phase 1 `render_targets.yaml`).
+
+## Acceptance
+
+**WS4.** At least 90 % of a 20-URL public test set captured with banners dismissed; the highlight on the quoted sentence
+in at least 90 %; every online asset labelled on screen, in the description and in `sources.json`; every one approved
+before composition; real-world evidence at least 15 % of runtime.
+
+**WS5.** Camera follows the cursor or typing; focus box with dim; click ripples, arrows, keycaps, step badges, speed tags;
+before-and-after split. At least 6 templates (chat, code editor, browser, GitHub page, dashboard, floating windows, single
+control) filled with true content. At least 15 changes a minute inside captures; no still stretch over 7 s; every
+sequence ends on a frame where the key command or output is readable; captures 30–40 % of runtime.
+
+**WS7.** At least 80 % of 50 auto-picked clips judged on topic by the owner; every clip labelled with its licence; no clip
+reused within a video or across the last 5; audio muted; clips 2–4 s; `config/topic-tutorial/rights_policy.yaml` switch
+(`strict` or `cited`); real-world assets 15–25 % of runtime together with WS4.
+
+**WS6.** Offline map scene from `world-atlas`; charts that build on cue words (within 0.25 s) and change at least every
+3 s; big number, scale reference, chapter card, roadmap tracker, claim-status card; every chart and map has a source line;
+no still stretch over 7 s.
+
+**Phase 2 exit.** The new-topic render meets the Phase 1 targets (≤ 4 s per change, ≥ 10 strong changes a minute, ≥ 15
+changes by 30 s, text on ≤ 40 % of frames, brightness ≥ 80, colourfulness ≥ 30, −12 to −18 dB between words) plus: ≥ 4
+hard cuts a minute, motion ≥ 8.6, static share ≤ 0.25, edge density ≥ 0.06, palette variety ≥ 62, captures 30–40 %,
+real-world assets 15–25 %, designed graphics ≤ 25 % of runtime.
+
+**WS10.** No two of the last 5 videos share look, hook type, opening shot and music; every number carries a source and
+date; at most one "it's not X, it's Y" a minute; the twin is blocked on finance, legal and health topics.
+
+## WS4 parts
+
+- `tools/capture/web_evidence.py`: headless capture of a public page or PDF, cropped to an exact quote.
+- `lib/evidence.py`: record, on-screen label, vetting sheet, approvals bound to the file's hash, `sources.json`.
+- `lib/visual_match.py`: refuses photos that are off point, outdated, too small or not free to use.
+- `remotion-composer/src/components/evidence/`: page, document, article, quote and post scenes, and the source label.
+
+Simplified from the plan: cookie banners and page metadata are handled by a few lines of script instead of the
+autoconsent and Readability packages. Revisit if the 20-URL test falls short.
