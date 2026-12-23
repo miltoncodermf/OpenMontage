@@ -2,6 +2,8 @@ import React from "react";
 import { AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { SourceLabel } from "../evidence";
 import type { BarChartContent, BigNumberContent, ChapterContent, ClaimContent, ClaimStatus, GraphicSpec, LineChartContent, RoadmapContent, ScaleContent } from "./types";
+import { Globe } from "./Globe";
+import { OceanSection } from "./OceanSection";
 import { toneColour, WorldMap } from "./WorldMap";
 
 export type { GraphicSpec } from "./types";
@@ -250,13 +252,15 @@ const Claim: React.FC<Skin & { content: ClaimContent }> = ({ content: c, accent,
   );
 };
 
-const NEEDS_SOURCE = ["map", "line_chart", "bar_chart", "big_number", "scale", "claim"];
+const NEEDS_SOURCE = ["map", "globe", "ocean_section", "line_chart", "bar_chart", "big_number", "scale", "claim"];
 
 export const GraphicScene: React.FC<{ graphic: GraphicSpec; accentColor: string; headingFont?: string }> = ({ graphic: g, accentColor: accent, headingFont }) => {
   if (NEEDS_SOURCE.includes(g.template) && !g.source) throw new Error(`graphic_scene ${g.template}: needs a source line`);
   const skin = { accent, heading: headingFont || BODY };
   const scene =
     g.template === "map" ? <WorldMap content={g.content} accent={accent} />
+    : g.template === "globe" ? <Globe content={g.content} accent={accent} />
+    : g.template === "ocean_section" ? <OceanSection content={g.content} accent={accent} />
     : g.template === "line_chart" ? <LineChart content={g.content} {...skin} />
     : g.template === "bar_chart" ? <BarChart content={g.content} {...skin} />
     : g.template === "big_number" ? <BigNumber content={g.content} {...skin} />

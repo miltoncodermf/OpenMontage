@@ -13,7 +13,7 @@ that needs Phase 1 (the render gate, looks, music bed) waits for the merge.
 | WS5 | Screen scenes that move, app imitations | Built |
 | WS7 | Stock and archive footage through the no-key connectors | Built; tried on NASA only |
 | WS6 | Maps, chart builds, counting numbers, chapter cards | Built |
-| Test render | New topic: this year's El Niño and its impact | |
+| Test render | New topic: this year's El Niño and its impact | First cut made; waiting for the owner's review |
 | WS10 | Variety, fact and policy checks | If budget remains |
 
 WS8 (AI images) and WS9 (news and science modes) are deferred.
@@ -101,4 +101,25 @@ keystrokes from a sandbox recording.
   number, true-to-scale circles, chapter card, roadmap, claim verdict). The map is drawn offline from `world-atlas`.
 - `lib/graphic_scene.py`: refuses a scene without a source, with a gap of more than 3 s in a chart or 7 s elsewhere,
   with a value off the axis, or still building when it ends. `cue_problems` checks the 0.25 s cue rule.
-- `@remotion/three` was allowed but is not needed yet, so it is not installed.
+- 3D scenes (`@remotion/three`): `globe`, a textured Earth with named continents, and `ocean_section`, a slice of the
+  Pacific that shows why rain follows warm water. The owner could not recognise the continents in a NASA clip and could
+  not tell what a storm clip meant; both were replaced by these. On a server without a graphics chip they render at
+  about half a second a frame; `video_compose` picks the right WebGL mode.
+
+## El Niño test render, first cut (23 December 2026)
+
+2:52, 35 scenes, stand-in voice, synthesised music. Measured with simple stand-ins for the Phase 1 metrics:
+
+| Target | Result |
+|---|---|
+| At most 4 s per change, at least 10 changes a minute | 2.5 s, 24 a minute |
+| At least 15 changes by 30 s | 12, missed |
+| At least 4 hard cuts a minute | 12 |
+| Brightness at least 80, colourfulness at least 30 | 130, 58 |
+| Static share at most 0.25; no still stretch over 7 s | 0.12; none over 3 s |
+| Real-world assets 15 to 25 % | 22 % |
+| Captures 30 to 40 % | 13 % (quotes and one browser scene), missed |
+| Designed graphics at most 25 % | 76 % with the 3D scenes and maps, missed |
+
+The last two were set for software tutorials; a subject with no screens to capture needs its own mix. Text share, edge
+density, palette variety and the level between words were not measured, because those tools are not on GitHub yet.

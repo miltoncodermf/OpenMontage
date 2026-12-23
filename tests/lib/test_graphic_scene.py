@@ -15,6 +15,13 @@ MAP = {"template": "map", "source": "NOAA, Dec 2026", "content": {
     "centerLon": 180, "views": [{"at": 0, "lon": 180, "lat": 0, "zoom": 1.2}, {"at": 3, "lon": 200, "lat": 0, "zoom": 2}],
     "countries": [{"name": "Peru", "tone": "wet", "at": 1}]}}
 
+GLOBE = {"template": "globe", "source": "NASA Blue Marble", "content": {
+    "views": [{"at": 0, "lon": 180, "lat": 0, "zoom": 1}, {"at": 1, "lon": -80, "lat": 0, "zoom": 1.8}],
+    "countries": [{"name": "Peru", "tone": "wet", "at": 3, "label": "Peru", "lon": -75, "lat": -9}]}}
+SECTION = {"template": "ocean_section", "source": "Illustration", "content": {
+    "west": "Indonesia", "east": "Peru", "warm": [{"at": 0, "x": -0.5, "width": 0.4}, {"at": 3, "x": 0.4, "width": 0.4}],
+    "marks": [{"kind": "rain", "at": 1, "label": "Rain"}]}}
+
 
 def change(graphic, **content):
     g = copy.deepcopy(graphic)
@@ -25,6 +32,8 @@ def change(graphic, **content):
 def test_good_scenes_pass():
     assert graphic_problems(CHART, 6) == []
     assert graphic_problems(MAP, 7) == []
+    assert graphic_problems(GLOBE, 6) == []
+    assert graphic_problems(SECTION, 7) == []
     assert graphic_problems({"template": "chapter", "content": {"number": 1, "total": 3, "title": "What it is"}}, 3) == []
 
 
@@ -37,6 +46,10 @@ def test_good_scenes_pass():
     (change(CHART, yMax=1), 6, "outside the axis"),
     (change(MAP, countries=[{"name": "Atlantis", "tone": "wet", "at": 1}]), 7, "Atlantis"),
     (change(MAP, views=[{"at": 0, "lon": 0, "lat": 0, "zoom": 40}], countries=[{"name": "Peru", "tone": "wet", "at": 1}]), 5, "street-level"),
+    (change(GLOBE, views=[{"at": 0, "lon": 0, "lat": 0, "zoom": 5}]), 5, "zoom is 0.7"),
+    (change(GLOBE, countries=[{"name": "Peru", "tone": "wet", "at": 1, "label": "Peru"}]), 5, "needs lon and lat"),
+    (change(SECTION, marks=[{"kind": "snow", "at": 1}]), 7, "snow"),
+    (change(SECTION, warm=[{"at": 0, "x": 2, "width": 0.4}]), 4, "west coast"),
     ({"template": "bar_chart", "source": "x", "content": {"title": "t", "bars": [{"label": "a", "value": -1, "at": 0}, {"label": "b", "value": 2, "at": 1}]}}, 4, "negative"),
     ({"template": "roadmap", "content": {"steps": ["a", "b"], "current": 3, "at": 0}}, 4, "current"),
 ])
@@ -64,3 +77,10 @@ def test_adapter_passes_the_scene_on_and_refuses_a_bad_one():
     assert cut["type"] == "graphic_scene" and cut["graphic"] == CHART
     with pytest.raises(ValueError, match="b1.*source"):
         ScenePlanAdapter().compile(_plan({**CHART, "source": ""}), {"assets": []}, [], {"s1": 6.0})
+
+
+def test_only_3d_scenes_ask_for_webgl():
+    from tools.video.video_compose import VideoCompose
+
+    assert VideoCompose._gl_args({"cuts": [{"graphic": MAP}, {"type": "video"}]}) == []
+    assert VideoCompose._gl_args({"cuts": [{"graphic": GLOBE}]})[0].startswith("--gl=")
