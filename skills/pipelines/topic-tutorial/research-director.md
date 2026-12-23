@@ -25,6 +25,9 @@ For every line that states a fact, look first for a public page or PDF that says
 ### (d) Choosing photos: on point and current, or none
 Write a brief per line for `lib/visual_match`: `line`, `era` (`current` / `historical` / `any`), `must_show` (two or more **visible things**, each with synonyms) and `avoid`. Abstract words are not visible things: for "privacy", ask for a padlock or fingerprint **and** a phone or laptop. Pass search results through `shortlist`; it refuses results that lack a `must_show` idea, are outdated, too small or not free to use. Then **open each pick** and record `visual_check` = `{shows, clear_without_narration, looks_current}`; `look_problems` must return `[]`. An empty shortlist means a different kind of visual (evidence, screen scene, chart, diagram), not a looser brief.
 
+### (e) Real footage: look at the shots, not the description
+Use `footage_scout` for lines about something that happens in the real world. Give it one brief per line (the same fields as for photos, plus `queries` of 2-4 concrete words) and open every sheet it returns. A description covers a whole film; only the picture tells you what a four-second shot shows. Choose shots that show the line on their own, and skip any with burned-in captions, a talking head, or another company's name in the corner (that shot is not the library's to give). Then call `action: cut` with the shot ids. Put the year of older footage in the narration or leave the label to show it; never present an old flood as this year's. If no shot fits, use another kind of visual.
+
 ### Output
 Before checkpointing run `lib/research_contract.brief_problems(research_brief)` — it must return `[]`. Schemas: `inputs`, `input_manifest`, `fact_sheet` in `schemas/artifacts/`.
 

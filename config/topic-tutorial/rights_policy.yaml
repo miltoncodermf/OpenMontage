@@ -1,0 +1,13 @@
+# Which licences sourced photos and clips may carry (lib/footage.py).
+#
+# mode: strict  public domain, CC0 and free stock licences only
+# mode: cited   also Creative Commons BY and BY-SA, always with the credit on screen
+#
+# Non-commercial, no-derivatives, "all rights reserved" and unknown licences are refused in both modes.
+# Every clip is muted, short, labelled and approved by the owner whatever the mode.
+mode: cited
+
+clip_seconds: {min: 2.0, max: 4.0}
+no_reuse_across_last_videos: 5
+real_world_share: {min: 0.15, max: 0.25}   # sourced clips, photos and web evidence as a share of runtime
+max_download_mb: 160

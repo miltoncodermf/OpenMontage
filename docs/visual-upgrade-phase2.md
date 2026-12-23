@@ -11,7 +11,7 @@ that needs Phase 1 (the render gate, looks, music bed) waits for the merge.
 |---|---|---|
 | WS4 | Web evidence with source labels, vetting sheet, stricter photo choice | Built; first real captures made, 20-URL test still to do |
 | WS5 | Screen scenes that move, app imitations | Built |
-| WS7 | Stock and archive footage through the no-key connectors | Next |
+| WS7 | Stock and archive footage through the no-key connectors | Built; tried on NASA only |
 | WS6 | Maps, chart builds, counting numbers, chapter cards | |
 | Test render | New topic: this year's El Niño and its impact | |
 | WS10 | Variety, fact and policy checks | If budget remains |
@@ -82,3 +82,15 @@ keystrokes from a sandbox recording.
   read as "no results", which sent the search on to one vague word. Both are fixed. For the privacy line, the check now
   refuses love padlocks on a bridge and keeps laptops with a lock.
 - Commons limits this cloud machine's searches heavily, so photo picks for the El Niño video are still open.
+
+## What WS7 built
+
+- `tools/video/footage_scout.py`: `look` lays the steady shots of matching films out on one numbered sheet per narration
+  line; `cut` turns the chosen shots into muted 1080p clips of up to 4.2 s, each with its rights record.
+- `lib/footage.py` and `config/topic-tutorial/rights_policy.yaml`: licence rules (`strict` or `cited`), clip length, no
+  repeats within a video or across the last five, share of real-world footage.
+- Why two steps: the first version cut clips straight from the description. Of 8 clips, 4 had captions burned in and 1
+  showed a satellite for a line about drought. Searching by description finds the film; only looking finds the shot.
+- Uploads to the Internet Archive that state no licence are refused. They used to be recorded as "Public Domain / CC",
+  including re-posted social media clips.
+- Still to do: the 50-clip check by the owner, and Wikimedia Commons once it accepts searches from this machine.

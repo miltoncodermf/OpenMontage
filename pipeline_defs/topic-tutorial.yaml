@@ -164,6 +164,7 @@ stages:
       - diagram_gen
       - screenshot_import
       - web_evidence
+      - footage_scout           # short muted clips from no-key libraries, matched to a narration line
       - sourced_image_import    # rights-checked import of one approved open-licensed still by URL
       - screen_recording_import
       - script_aligner

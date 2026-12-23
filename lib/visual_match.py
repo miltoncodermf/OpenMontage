@@ -12,6 +12,7 @@ illustrated by an unrelated photo) or decades old. Two gates fix that:
 from __future__ import annotations
 
 import re
+import unicodedata
 from datetime import date
 from typing import Any
 
@@ -36,8 +37,13 @@ def brief_problems(brief: dict[str, Any]) -> list[str]:
     return problems
 
 
+def _fold(text: str) -> str:
+    """Lower case without accents, so "El Nino" finds "El Niño"."""
+    return "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
+
+
 def _has(text: str, term: str) -> bool:
-    return re.search(rf"(?<![a-z0-9]){re.escape(term.lower())}(?:s|es)?(?![a-z0-9])", text) is not None
+    return re.search(rf"(?<![a-z0-9]){re.escape(_fold(term))}(?:s|es)?(?![a-z0-9])", _fold(text)) is not None
 
 
 def newest_year(text: str, today: date | None = None) -> int | None:
