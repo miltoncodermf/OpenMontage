@@ -11,6 +11,9 @@
 - Write narration for the **locked voice** (`voice_profile`): no unpronounceable tokens; spell out symbols and code identifiers as they should be spoken; avoid literal punctuation the TTS would read aloud.
 - Output `artifacts/script.json` with scene IDs (`s1`, `s2`, …), narration text, estimated durations, presenter marks.
 - Run the `critic.script` pass (deep tier) before checkpointing: pacing, claim sourcing, hook strength.
+- **Numbers:** every number, also in words ("a quarter", "two million"), needs a fact in `fact_sheet.json` that states it, with a source and `published_at`. `lib/content_checks.number_problems` must return `[]` for the narration.
+- **Phrasing:** at most one "it's not X, it's Y" a minute (`phrasing_problems`).
+- Set `metadata.hook_type` (`consequence`, `question`, `number`, `myth`, `demo`, `story`, `contrast`, `prediction`) and `metadata.topic_area` (for example `software`, `science`, `finance`, `legal`, `health`). Read `projects/footage_ledger.json` first and pick a hook type the last four videos did not use.
 
 ## Review focus / success criteria
 Mirror the manifest: logical flow, 140–160 WPM, claims linked to sources, every scene has narration and an estimated duration.

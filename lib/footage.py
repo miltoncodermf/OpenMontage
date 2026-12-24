@@ -116,6 +116,10 @@ def record_use(path: Path | str, video_id: str, cuts: list[dict[str, Any]], asse
     shown = {Path(str(c.get("source") or "")).name for c in cuts}
     keys = sorted({source_key(a) for a in asset_manifest.get("assets", [])
                    if asset_type(a) == "sourced_clip" and Path(str(a["path"])).name in shown})
-    ledger = [v for v in load_ledger(path) if v.get("video") != video_id] + [{"video": video_id, "source_keys": keys}]
+    ledger = load_ledger(path)
+    entry = next((v for v in ledger if v.get("video") == video_id), None)
+    if entry is None:
+        ledger.append(entry := {"video": video_id})
+    entry["source_keys"] = keys
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(json.dumps(ledger, indent=2), encoding="utf-8")
