@@ -43,8 +43,10 @@ scenes have an upright layout (all 35 El Niño scenes were checked). A label who
 `lib/localized_version.py` turns an English piece into a Mandarin one without touching the scenes:
 `strings_to_translate` lists every text the viewer reads, the agent translates them and the narration, and
 `translation_problems` refuses what is left in English, changed numbers and dates, long captions, and a translated quote that
-is not labelled as a translation. `speak` fits each spoken sentence in the time of the original. `rednote_post_problems`
-checks the post. The voice is `kokoro_zh_tts`: free, local, Apache-2.0, needs `misaki[zh]` and a 380 MB model download once.
+is not labelled as a translation. `speak` records the narration in a few long, directed takes, a speech
+recogniser places the captions and catches wrong readings, and the scenes stretch to follow the voice (`scene_clock`). `rednote_post_problems`
+checks the post. The voice is `qwen3_tts` (Qwen3-TTS 1.7B, Apache-2.0): free, local, 4.5 GB
+once, about 2.5 times slower than real time on four cloud cores. The first voice, Kokoro, was rejected as flat and rushed.
 Map and globe names come from the map data in Chinese; the font (Noto Sans SC, OFL) is bundled as an npm package.
 
 Someone who reads Mandarin should check the translation: the checks find omissions, not awkward wording.
