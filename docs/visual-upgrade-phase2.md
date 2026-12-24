@@ -13,8 +13,8 @@ that needs Phase 1 (the render gate, looks, music bed) waits for the merge.
 | WS5 | Screen scenes that move, app imitations | Built |
 | WS7 | Stock and archive footage through the no-key connectors | Built; tried on NASA only |
 | WS6 | Maps, chart builds, counting numbers, chapter cards | Built |
-| Test render | New topic: this year's El Niño and its impact | First cut made; waiting for the owner's review |
-| WS10 | Variety, fact and policy checks | If budget remains |
+| Test render | New topic: this year's El Niño and its impact | Accepted by the owner on 24 December 2026 |
+| WS10 | Variety, fact and policy checks | Built |
 
 WS8 (AI images) and WS9 (news and science modes) are deferred.
 
@@ -123,3 +123,18 @@ keystrokes from a sandbox recording.
 
 The last two were set for software tutorials; a subject with no screens to capture needs its own mix. Text share, edge
 density, palette variety and the level between words were not measured, because those tools are not on GitHub yet.
+
+## What WS10 built
+
+- `lib/content_checks.py` and `config/topic-tutorial/content_policy.yaml`. The script, scene and review directors call it.
+- Numbers: reads digits and words ("a quarter", "more than sixty") in the narration and on screen, and looks for a fact that
+  states them, with a source and a date. "A quarter" passes for 25.29 %, "a third" does not. It matches the number, not
+  the meaning, so a person still reads the script.
+- Variety: "no two of the last five videos share look, hook type, opening shot and music" is read as at most one of the
+  four in common, which is stricter than refusing only a full match.
+- Twin: blocked for finance, legal and health; it asks when a script reads like one of those but is labelled otherwise.
+- On the El Niño video it found two graphics whose source line had no date, one of them citing only the Earth picture for
+  a rice figure. Both are fixed.
+
+Left for January, because it needs the Mac: merge with Phase 1, the render gate set to blocking, the owner's voice, the
+50-clip check and the 20-page capture test.

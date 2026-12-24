@@ -1,0 +1,16 @@
+# Checked by lib/content_checks.py before a video is published.
+
+variety:
+  compare_with_last_videos: 4        # with the new one that makes five
+  max_shared: 1                      # of look, hook_type, opening_shot and music, with any one earlier video
+  hook_types: [consequence, question, number, myth, demo, story, contrast, prediction]
+
+phrasing:
+  not_x_but_y_per_minute: 1          # "it's not X, it's Y"
+
+twin:
+  # The digital twin never presents these. Two or more of the words in the title or script make the check stop and ask.
+  blocked_areas:
+    finance: [invest, investing, investment, stocks, shares, portfolio, mortgage, loan, pension, crypto, bitcoin, dividend, tax return, interest rate]
+    legal: [lawsuit, attorney, lawyer, legal advice, contract law, liability, custody, immigration law, sue, court ruling]
+    health: [diagnosis, symptom, symptoms, treatment, medication, dose, dosage, vaccine, disease, cancer, diet plan, therapy, doctor]
