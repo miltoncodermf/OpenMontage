@@ -11,7 +11,11 @@ functional test needs. As in Phase 2, code is additive so it merges with the Mac
   CC BY-SA licence, and takes the sharpest version under 150 MB instead of the site's 480p copy. "Flood" went from 1 usable
   licence among the hits to several hundred candidates. The licence is the uploader's own claim, so each clip carries a
   warning to check who made it.
-- Tried live: NASA clips and photos; Internet Archive search. See "Open" for the rest.
+- Tried live from the cloud machine on 24 December 2026: NASA clips and photos work from search to finished cut. Internet Archive
+  search works; its downloads come from changing `*.archive.org` hosts that this network does not allow. Openverse answered
+  that the day's 10 anonymous searches for this shared address were used up (a free client id lifts that). Mixkit shows a bot
+  check, noaa.gov refuses the search (403) and the Library of Congress did not answer within 30 s. None of these is worked
+  around; try them again from the Mac.
 
 ## 2. Tap-to-approve sheets
 
