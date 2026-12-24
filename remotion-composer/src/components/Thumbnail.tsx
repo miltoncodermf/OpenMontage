@@ -1,13 +1,15 @@
 import React from "react";
-import { AbsoluteFill, useVideoConfig } from "remotion";
+import { AbsoluteFill, Freeze, Img, OffthreadVideo, useVideoConfig } from "remotion";
 import { emWidth } from "../lib/language";
 
 export interface ThumbnailText {
-  layout: "headline" | "figure" | "versus";
+  layout: "headline" | "figure" | "versus" | "split";
   /** Words between *stars* are drawn in the accent colour. */
   text?: string;
   figure?: string;
-  /** versus: what the left and the right of the picture show. */
+  /** split: real footage or photos side by side. `seconds` picks the frame, `x` (0 to 1) the part that stays in view. */
+  panels?: { src: string; seconds: number; x?: number }[];
+  /** versus and split: what the left and the right of the picture show. */
   sides?: [string, string];
   /** Where the words go in a wide picture; an upright one has them at the top. */
   side?: "left" | "right";
@@ -15,11 +17,47 @@ export interface ThumbnailText {
   note?: string;
 }
 
+/** Two real pictures with one word on each and the subject across both: the contrast is the message. */
+const Split: React.FC<ThumbnailText & { fontFamily?: string }> = ({ text = "", sides = ["", ""], panels = [], note, fontFamily }) => {
+  const { width: W, height: H, fps } = useVideoConfig();
+  const tall = H > W;
+  const u = Math.min(W, H) / 1080;
+  const [w, h] = tall ? [W, H / 2] : [W / 2, H];
+  const subject = text.replace(/\*/g, "");
+  const shadow = `0 0 ${10 * u}px rgba(0,0,0,0.75), 0 ${6 * u}px ${44 * u}px rgba(0,0,0,0.8)`;
+  const size = Math.min(300 * u, (W * 0.86) / (emWidth(subject) * 1.02));
+  const word = Math.min(150 * u, (w * 0.84) / (Math.max(...sides.map(emWidth)) * 1.05));
+  return (
+    <AbsoluteFill style={{ background: "#05080D" }}>
+      {panels.map((p, i) => {
+        const fit = { width: "100%", height: "100%", objectFit: "cover" as const, objectPosition: `${(p.x ?? 0.5) * 100}% 50%`, filter: "contrast(1.14) saturate(1.15) brightness(0.86)" };
+        return (
+          <div key={i} style={{ position: "absolute", left: tall ? 0 : i * w, top: tall ? i * h : 0, width: w, height: h, overflow: "hidden" }}>
+            {/\.(png|jpe?g|webp)$/i.test(p.src) ? <Img src={p.src} style={fit} /> : <Freeze frame={0}><OffthreadVideo muted src={p.src} startFrom={Math.round(p.seconds * fps)} style={fit} /></Freeze>}
+            {/* One picture turned warm, the other cold, so they read apart at a glance. */}
+            <AbsoluteFill style={{ background: i ? "#0B4E86" : "#B4560F", mixBlendMode: "soft-light", opacity: 0.85 }} />
+          </div>
+        );
+      })}
+      <AbsoluteFill style={{ background: tall ? "linear-gradient(to bottom, rgba(4,8,14,0) 26%, rgba(4,8,14,0.6) 50%, rgba(4,8,14,0) 74%)" : "linear-gradient(to bottom, rgba(4,8,14,0.72) 0%, rgba(4,8,14,0.25) 48%, rgba(4,8,14,0.1) 62%, rgba(4,8,14,0.7) 100%)" }} />
+      {/* The seam starts under the subject, so it never cuts through a letter. */}
+      {tall ? null : <div style={{ position: "absolute", background: "#FFFFFF", top: 60 * u + size * 1.2, bottom: 0, left: W / 2 - 4 * u, width: 8 * u }} />}
+      <div style={{ position: "absolute", left: 0, right: 0, top: tall ? H / 2 - size * 0.55 : 60 * u, textAlign: "center", fontFamily, fontWeight: 800, fontSize: size, lineHeight: 1.1, letterSpacing: "-0.03em", color: "#FFFFFF", textShadow: shadow, whiteSpace: "nowrap" }}>{subject}</div>
+      {sides.map((s, i) => (
+        <div key={i} style={{ position: "absolute", left: tall ? 0 : i * w, width: w, ...(tall ? (i ? { bottom: 130 * u } : { top: 90 * u }) : { bottom: 120 * u }), textAlign: "center", fontFamily, fontWeight: 800, fontSize: word, lineHeight: 1.1, letterSpacing: "-0.01em", color: i ? "#8CCBFF" : "#FFB45C", textShadow: shadow, whiteSpace: "nowrap" }}>{s}</div>
+      ))}
+      {note ? <div style={{ position: "absolute", left: 24 * u, bottom: 20 * u, color: "rgba(255,255,255,0.92)", fontFamily, fontWeight: 600, fontSize: 28 * u, textShadow: shadow }}>{note}</div> : null}
+    </AbsoluteFill>
+  );
+};
+
 const YELLOW = "#FFD23F";
 const COLOURS = ["#E8A33A", "#2F8FE8"];
 
 /** Words over one frame of the video, large enough to read in a phone feed. The bottom right stays free for the running time. */
-export const Thumbnail: React.FC<ThumbnailText & { fontFamily?: string }> = ({ layout, text = "", figure, sides, side = "left", note, fontFamily }) => {
+export const Thumbnail: React.FC<ThumbnailText & { fontFamily?: string }> = (props) => (props.layout === "split" ? <Split {...props} /> : <OneScene {...props} />);
+
+const OneScene: React.FC<ThumbnailText & { fontFamily?: string }> = ({ layout, text = "", figure, sides, side = "left", note, fontFamily }) => {
   const { width: W, height: H } = useVideoConfig();
   const tall = H > W;
   const u = Math.min(W, H) / 1080;

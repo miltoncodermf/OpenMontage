@@ -10,7 +10,9 @@ video does not contain. The agent writes the options; ``package_problems`` refus
 
 Every thumbnail and every title names the subject: a viewer who sees only one of them must know what the video is about.
 
-Layouts: ``headline`` (``text``), ``figure`` (``figure`` and ``text``), ``versus`` (``sides`` and optional ``text``).
+Layouts: ``headline`` (``text``), ``figure`` (``figure`` and ``text``), ``versus`` (``sides`` and optional ``text``), and ``split``:
+two real pictures side by side, ``text`` (the subject alone) across them and one word on each (``sides``). It takes
+``"cuts": [left, right]`` instead of ``cut``, and optionally ``"at": [s, s]`` and ``"x": [0..1, 0..1]`` for the part to keep in view.
 """
 
 from __future__ import annotations
@@ -58,6 +60,10 @@ def _known_numbers(props: dict[str, Any]) -> set[float]:
     return known | {abs(n) for n in known} | {n * 100 for n in known if 0 < n < 1}
 
 
+def _scenes(option: dict[str, Any]) -> list[Any]:
+    return list(option.get("cuts") or [option.get("cut")])
+
+
 def _words(option: dict[str, Any]) -> str:
     return " ".join([str(option.get("figure") or ""), str(option.get("text") or "").replace("*", ""), *(option.get("sides") or [])]).strip()
 
@@ -81,7 +87,7 @@ def package_problems(props: dict[str, Any], package: dict[str, Any]) -> list[str
     thumbs, titles = package.get("thumbnails") or [], package.get("titles") or []
     if len(thumbs) != 3 or len(titles) != 3:
         problems.append("offer three thumbnails and three titles")
-    if len({(t.get("cut"), t.get("layout")) for t in thumbs}) < len(thumbs) or len({t.get("cut") for t in thumbs}) < 2:
+    if len({(*_scenes(t), t.get("layout")) for t in thumbs}) < len(thumbs) or len({_scenes(t)[0] for t in thumbs}) < 2:
         problems.append("thumbnails: too alike, use other scenes and layouts")
     if len({t["text"].strip().lower() for t in titles}) < len(titles):
         problems.append("titles: two are the same")
@@ -91,13 +97,15 @@ def package_problems(props: dict[str, Any], package: dict[str, Any]) -> list[str
     else:
         problems += [f"{t['id']}: does not name the subject {subject!r}: {_words(t)!r}" for t in [*thumbs, *titles] if not names_subject(_words(t), subject)]
     for t in thumbs:
-        words, cut = _words(t), cuts.get(t.get("cut"))
-        needs = {"headline": "text", "figure": "figure", "versus": "sides"}.get(t.get("layout"))
-        if cut is None:
-            problems.append(f"{t['id']}: no scene {t.get('cut')!r}")
-        elif "REPRESENTATIONAL" in str(cut.get("sourceLabel")) or "示意画面" in str(cut.get("sourceLabel")):
-            if not t.get("note"):
-                problems.append(f"{t['id']}: the picture is of another place or time, say so in `note`")
+        words = _words(t)
+        needs = {"headline": "text", "figure": "figure", "versus": "sides", "split": "sides"}.get(t.get("layout"))
+        shown = [cuts[s] for s in _scenes(t) if s in cuts]
+        if len(shown) < len(_scenes(t)):
+            problems.append(f"{t['id']}: no scene {' or '.join(str(s) for s in _scenes(t) if s not in cuts)}")
+        elif any(mark in str(c.get("sourceLabel")) for c in shown for mark in ("REPRESENTATIONAL", "示意画面")) and not t.get("note"):
+            problems.append(f"{t['id']}: the picture is of another place or time, say so in `note`")
+        if t.get("layout") == "split" and (len(_scenes(t)) != 2 or not all(c.get("source") for c in shown) or not t.get("text")):
+            problems.append(f"{t['id']}: split needs `text` and `cuts` with two scenes of footage or photos")
         if not needs or not t.get(needs):
             problems.append(f"{t['id']}: layout {t.get('layout')!r} needs {needs or 'to be headline, figure or versus'}")
         if (len(_HAN.findall(words)) > 14) if _HAN.search(words) else (len(words.split()) > 7):
@@ -116,9 +124,10 @@ def package_problems(props: dict[str, Any], package: dict[str, Any]) -> list[str
 
 
 def _still(props: dict[str, Any], option: dict[str, Any], size: tuple[int, int], output: Path) -> dict[str, Any]:
-    cut = copy.deepcopy(next(c for c in props["cuts"] if c["id"] == option["cut"]))
+    shown = [next(c for c in props["cuts"] if c["id"] == s) for s in _scenes(option)]
+    cut = copy.deepcopy(shown[0])
     length = cut["out_seconds"] - cut["in_seconds"]
-    at = min(float(option.get("at", length * 0.8)), length - 1 / FPS)
+    at = length / 2 if option["layout"] == "split" else min(float(option.get("at", length * 0.8)), length - 1 / FPS)
     cut.update(in_seconds=0, out_seconds=length)
     cut.pop("sourceLabel", None)
     if cut.get("graphic"):
@@ -131,6 +140,9 @@ def _still(props: dict[str, Any], option: dict[str, Any], size: tuple[int, int],
                 content["names"] = False
         cut["graphic"] = {**cut["graphic"], "content": content, "thumbnail": True}
     text = {k: option[k] for k in ("layout", "text", "figure", "sides", "side", "note") if option.get(k)}
+    if option["layout"] == "split":
+        text["panels"] = [{"src": c["source"], "seconds": float(c.get("source_in_seconds") or 0) + float((option.get("at") or (1.0, 1.0))[i]),
+                           "x": (option.get("x") or (0.5, 0.5))[i]} for i, c in enumerate(shown)]
     still = {k: v for k, v in props.items() if k not in ("captions", "audio")}
     still.update(cuts=[cut], captions=[], tailPaddingSeconds=0, canvas={"width": size[0], "height": size[1]},
                  overlays=[{"type": "thumbnail", "in_seconds": 0, "out_seconds": length, "thumbnail": text}])

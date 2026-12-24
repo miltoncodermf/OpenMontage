@@ -53,7 +53,7 @@ RedNote has limited the reach of AI-made posts that are not labelled since Febru
 ## 6. Three thumbnails and titles
 
 `lib/thumbnails.py` draws thumbnails from the video's own scenes with a few large words, so no picture is generated and none
-shows what the video does not contain. Three layouts: headline, figure, versus; 16:9 and RedNote's 3:4 cover. Every
+shows what the video does not contain. Four layouts: headline, figure, versus and split (two real pictures); 16:9 and RedNote's 3:4 cover. Every
 thumbnail and title names the video's subject. A number that
 the video never says, a long text, two alike options or an unlabelled stand-in picture are refused. Three thumbnails in both
 sizes take about 25 s. The owner picks on the tap-to-approve page.

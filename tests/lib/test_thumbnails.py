@@ -50,6 +50,18 @@ def test_still_is_one_scene_without_small_print(tmp_path):
     assert "audio" not in job["props"] and job["props"]["overlays"][0]["thumbnail"]["text"] == "*El Niño* moved the rain"
 
 
+def test_split_shows_two_real_pictures(tmp_path):
+    props = _props()
+    props["cuts"].append({"id": "d", "type": "video", "source": "dry.mp4", "in_seconds": 11, "out_seconds": 14, "source_in_seconds": 2, "sourceLabel": "REPRESENTATIONAL · NASA, 2015"})
+    split = {"id": "c", "cuts": ["d", "v"], "at": [1, 0.5], "layout": "split", "text": "El Niño", "sides": ["Drought", "Flood"], "note": "NASA, 2015 and 2016"}
+    package = {**GOOD, "thumbnails": [*GOOD["thumbnails"][:2], split]}
+    assert package_problems(props, package) == []
+    panels = _still(props, split, (1280, 720), tmp_path / "c.jpg")["props"]["overlays"][0]["thumbnail"]["panels"]
+    assert [(p["src"], p["seconds"]) for p in panels] == [("dry.mp4", 3.0), ("flood.mp4", 0.5)]
+    for change, why in (({"note": ""}, "another place or time"), ({"cuts": ["d", "g"]}, "footage or photos"), ({"cuts": ["d"]}, "footage or photos"), ({"cuts": ["d", "zz"]}, "no scene zz")):
+        assert why in "; ".join(package_problems(props, {**package, "thumbnails": [*GOOD["thumbnails"][:2], {**split, **change}]}))
+
+
 def test_subject_is_required_and_found_without_accents_or_in_chinese():
     assert "say what the video is about" in "; ".join(package_problems(_props(), {**GOOD, "subject": ""}))
     assert names_subject("WHY EL NINO matters", "El Niño") and names_subject("厄尔尼诺来了", "厄尔尼诺")

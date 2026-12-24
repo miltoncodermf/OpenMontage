@@ -991,7 +991,7 @@ const OverlayRenderer: React.FC<{ overlay: Overlay; theme: ThemeConfig }> = ({
     return <HookTitle text={overlay.text ?? ""} accentColor={overlay.accentColor || theme.accentColor} fontFamily={theme.headingFont} />;
   }
   if (overlay.type === "thumbnail" && overlay.thumbnail) {
-    return <Thumbnail {...overlay.thumbnail} fontFamily={theme.headingFont} />;
+    return <Thumbnail {...overlay.thumbnail} panels={overlay.thumbnail.panels?.map((p) => ({ ...p, src: resolveAsset(p.src) }))} fontFamily={theme.headingFont} />;
   }
   if (overlay.type === "section_title") {
     return (
