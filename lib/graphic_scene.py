@@ -10,8 +10,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-TEMPLATES = ("map", "globe", "ocean_section", "line_chart", "bar_chart", "big_number", "scale", "chapter", "roadmap", "claim")
-NEEDS_SOURCE = {"map", "globe", "ocean_section", "line_chart", "bar_chart", "big_number", "scale", "claim"}
+TEMPLATES = ("map", "globe", "ocean_section", "line_chart", "bar_chart", "big_number", "scale", "chapter", "roadmap", "claim", "status_board", "cause_chain")
+NEEDS_SOURCE = {"status_board", "cause_chain", "map", "globe", "ocean_section", "line_chart", "bar_chart", "big_number", "scale", "claim"}
 SECTION_MARKS = ("warm", "winds", "rise", "cloud", "rain", "cold", "fish", "dry_west", "wet_east")
 CLAIM_STATUS = ("confirmed", "likely", "disputed", "false")
 MAX_GAP = {"map": 4.0, "globe": 4.0, "ocean_section": 4.0, "line_chart": 3.0, "bar_chart": 3.0}  # seconds without a new element; 7.0 for the rest
@@ -66,6 +66,10 @@ def events(graphic: dict[str, Any]) -> list[tuple[float, float]]:
         return [(0.0, 1.0)]
     if t == "roadmap":
         return [(c["at"], c["at"] + 1.2)]
+    if t == "status_board":
+        return [(x["at"], x["at"] + 0.4) for key in ("known", "unknown") for x in c[key]]
+    if t == "cause_chain":
+        return [(s["at"], s["at"] + 0.4) for s in c["steps"]] + ([(c["loopAt"], c["loopAt"] + 1.0)] if c.get("loopAt") is not None else [])
     return [(c["at"], c["at"] + 0.4)]
 
 
@@ -166,6 +170,21 @@ def _content_problems(template: str, c: dict[str, Any]) -> list[str]:
         fits("title", c["title"], 48)
         if not 1 <= c["number"] <= c["total"]:
             problems.append("number: must be between 1 and total")
+    elif template == "status_board":
+        if not str(c["asOf"]).strip():
+            problems.append("asOf: the date these facts were last checked")
+        for key in ("known", "unknown"):
+            if not 1 <= len(c[key]) <= 3:
+                problems.append(f"{key}: 1 to 3 lines")
+            for x in c[key]:
+                fits(key, x["text"], 62)
+    elif template == "cause_chain":
+        if not 3 <= len(c["steps"]) <= 5:
+            problems.append("steps: 3 to 5")
+        if [s["at"] for s in c["steps"]] != sorted(s["at"] for s in c["steps"]):
+            problems.append("steps: a cause has to appear before its effect")
+        for s in c["steps"]:
+            fits("step", s["text"], 34)
     elif template == "roadmap":
         if not 2 <= len(c["steps"]) <= 6 or not 1 <= c["current"] <= len(c["steps"]):
             problems.append("steps: 2 to 6, and current must be one of them")

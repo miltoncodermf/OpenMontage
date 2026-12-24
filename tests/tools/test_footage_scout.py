@@ -172,3 +172,36 @@ def test_two_shots_of_one_film_download_it_once(tmp_path, monkeypatch):
     with ThreadPoolExecutor(2) as pool:
         paths = list(pool.map(lambda _: fs.FootageScout()._download(cand, tmp_path, 100), range(2)))
     assert len(calls) == 1 and paths[0] == paths[1] and paths[0].read_bytes() == b"film"
+
+
+def test_a_photo_brief_gives_an_upright_labelled_picture(tmp_path, monkeypatch):
+    from PIL import Image
+
+    photo = tmp_path / "p.jpg"
+    exif = Image.Exif()
+    exif[274] = 6  # taken with the camera turned
+    Image.new("RGB", (1200, 1800), "#3366aa").save(photo, exif=exif)
+    _source(tmp_path, monkeypatch, kind="image", thumbnail_url="https://example.org/t.jpg")
+    monkeypatch.setattr(fs.FootageScout, "_download", lambda self, c, raw_dir, max_bytes, preview=False: photo)
+    monkeypatch.setattr(fs.FootageScout, "_photo_preview", lambda self, c: Image.new("RGB", (400, 270), "#3366aa"))
+    out = tmp_path / "o"
+    look = fs.FootageScout().execute({"briefs": [{**BRIEF, "kind": "photo"}], "output_dir": str(out), "sources": ["fake"]})
+    assert look.success, look.data
+    cut = fs.FootageScout().execute({"action": "cut", "output_dir": str(out), "picks": [{"shot": look.data["briefs"][0]["shots"][0]}]})
+    assert cut.success, cut.error
+    pic = cut.data["assets"][0]
+    assert (pic["asset_type"], pic["width"], pic["height"], pic["source_key"]) == ("sourced_image", 1800, 1200, "fake_1")
+    assert source_label(pic) == "P. Hoto / Fake, 2024 · CC BY 4.0"
+    from lib.research_contract import asset_rights_problems
+
+    assert asset_rights_problems({"assets": [pic]}) == []
+
+
+def test_archive_search_for_open_licences():
+    from tools.video.stock_sources.archive_org import _open_license_queries, _widest_video_file
+
+    tries = [q for _, q in _open_license_queries("flooded village road")]
+    assert len(tries) == 2 and all("licenseurl:" in q and " OR village" not in q for q in tries)
+    files = [{"name": "a.mp4", "width": "640", "size": "900"}, {"name": "a_hd.mp4", "width": "1920", "size": "5000"},
+             {"name": "master.mov", "width": "3840", "size": str(10**10)}, {"name": "a.jpg", "width": "4000", "size": "10"}]
+    assert _widest_video_file(files)["name"] == "a_hd.mp4"

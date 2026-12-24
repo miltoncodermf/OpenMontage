@@ -159,6 +159,7 @@ stages:
       - tts_selector
       - mlx_tts
       - piper_tts
+      - kokoro_zh_tts           # free local Mandarin voice for the RedNote version
       - google_flow_import
       - gemini_omni_video
       - diagram_gen

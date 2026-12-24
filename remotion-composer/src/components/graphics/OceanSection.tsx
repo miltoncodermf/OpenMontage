@@ -168,7 +168,9 @@ export const OceanSection: React.FC<{ content: OceanSectionContent; accent: stri
       {name(content.east, 3.4, -0.3)}
       {(content.marks || []).filter((m) => m.label).map((m) => {
         const s = project(new THREE.Vector3(...at[m.kind]), camera, W, H);
-        return <Pill key={m.kind} x={Math.max(230 * u, Math.min(W - 230 * u, s.x))} y={s.y} text={m.label!} opacity={on(m.kind)} colour={colours[m.kind]} u={u} />;
+        // An upright picture shows about half the ocean: a label whose place has left the frame goes with it, or it would name the wrong side.
+        const here = H > W ? interpolate(Math.max(-s.x, s.x - W), [0, 0.12 * W], [1, 0], clamp) : 1;
+        return <Pill key={m.kind} x={Math.max(230 * u, Math.min(W - 230 * u, s.x))} y={s.y} text={m.label!} opacity={on(m.kind) * here} colour={colours[m.kind]} u={u} />;
       })}
     </AbsoluteFill>
   );

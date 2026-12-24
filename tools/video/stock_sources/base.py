@@ -107,6 +107,7 @@ class SearchFilters:
     min_width: Optional[int] = None         # resolution floor in pixels
     per_page: int = 20
     page: int = 1
+    open_license: bool = False              # only items that state a reusable licence, where the API can filter on it
 
 
 @runtime_checkable

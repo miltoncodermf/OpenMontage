@@ -127,6 +127,7 @@
             },
             "description": "fact_ids or URLs of independent corroborating sources"
           },
+          "source_type": { "type": "string", "enum": ["primary", "secondary"], "description": "primary: a paper, agency, dataset or the organisation itself" },
           "key_claim": {
             "type": "boolean"
           },

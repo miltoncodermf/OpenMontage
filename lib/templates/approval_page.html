@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__</title>
+<meta name="claude:search" content="Approval sheet for a video. Each picture, clip or quote is shown with its source and the line it supports; tap to use or reject it, or pick one option out of several. Light table with large cards and a progress bar.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--card:light-dark(#fff,#22272b);--ink:light-dark(#0c0e10,#f3f5f6);--soft:light-dark(#4b555d,#a9b4bc);--line:light-dark(#aeb8bf,#414a51);--red:light-dark(#c91d12,#ff6a5e);--on:light-dark(#fff,#0c0e10)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.n{font-family:"Inter Tight",Inter,sans-serif}
+header{background:#0c0e10;color:#fff;padding:22px 16px 18px}
+header>div,main,.bar>div{max-width:1240px;margin:auto}
+h1{font-size:clamp(28px,6vw,44px);line-height:1.05;margin:0 0 8px}
+header p{margin:0;max-width:60ch;color:#c9d1d7}
+.bar{position:sticky;top:0;z-index:2;background:#0c0e10;color:#fff;padding:8px 16px 12px}
+.bar>div{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#count{font-weight:600;flex:1 1 120px}
+.track{flex:1 0 100%;height:6px;background:#3b444b}.track i{display:block;height:100%;width:0;background:#fff;transition:width .2s}
+.bar button{border:1px solid #6b767e;background:none;color:#fff}
+main{padding:20px 16px 60px}
+h2{font-size:26px;line-height:1.1;margin:24px 0 4px}h2+p{margin:0 0 14px;color:var(--soft)}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+article{background:var(--card);display:flex;flex-direction:column;border:3px solid transparent}
+article[data-s=approved]{border-color:var(--ink)}article[data-s=rejected]{border-color:var(--red)}
+.media{position:relative;background:#0c0e10}.media img,.media video{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain}
+.n{position:absolute;left:0;top:0;background:#0c0e10;color:#fff;font-size:22px;line-height:1;padding:9px 12px}
+.txt{padding:12px 14px;flex:1}.txt p{margin:0 0 8px;overflow-wrap:anywhere}.big{font-weight:600;font-size:19px;line-height:1.3}
+.src{font-weight:600}.for{color:var(--soft)}.warn{color:var(--red);font-weight:500}q{font-style:normal}
+.act{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 14px 14px}.one .act{grid-template-columns:1fr}
+button{font:600 16px/1.2 Inter,sans-serif;min-height:48px;padding:8px 14px;border:2px solid var(--ink);background:none;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--on)}.no{border-color:var(--red);color:var(--red)}.no[aria-pressed=true]{background:var(--red);color:var(--on)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #3d8bfd;outline-offset:2px}
+.why{padding:0 14px 14px}.why label{display:block;font-size:14px;color:var(--soft);margin-bottom:4px}
+input{width:100%;font:16px Inter,sans-serif;min-height:44px;padding:8px 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+#msg{background:var(--red);color:var(--on);padding:10px 16px;margin:0}[hidden]{display:none!important}
+a{color:inherit}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><div><h1 id="title"></h1><p id="intro"></p></div></header>
+<div class="bar"><div><span id="count" aria-live="polite">Loading your answers…</span><button id="todo" aria-pressed="false">Only unanswered</button><span class="track"><i id="fill"></i></span></div></div>
+<p id="msg" role="alert" hidden></p>
+<main><div id="main"></div><p><button id="copy">Copy answers</button></p></main>
+<script id="data" type="application/json">__DATA__</script>
+<script>{
+const D=JSON.parse(document.getElementById('data').textContent),$=i=>document.getElementById(i);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const saved={},cards={};let db=null,onlyTodo=false;
+$('title').textContent=D.title;$('intro').textContent=D.intro;
+const say=t=>{$('msg').textContent=t;$('msg').hidden=!t};
+const ask=s=>s.mode==='one'?[s.key]:s.items.map(i=>i.key);
+const keys=D.sections.flatMap(ask);
+const valid=(k,d)=>{for(const s of D.sections){if(s.mode==='one'){if(s.key===k)return s.items.some(i=>i.id===d.choice&&i.sha256===d.sha256)}else{const i=s.items.find(i=>i.key===k);if(i)return i.sha256===d.sha256}}return false};
+const paint=()=>{let done=keys.filter(k=>saved[k]).length;
+ $('count').textContent=done===keys.length?'All '+keys.length+' answered. Tell Claude you are done.':done+' of '+keys.length+' answered';
+ $('fill').style.width=100*done/keys.length+'%';
+ for(const s of D.sections)for(const i of s.items){const c=cards[s.key+'/'+i.id],one=s.mode==='one',d=saved[one?s.key:i.key];
+  const st=!d?'':one?(d.choice===i.id?'approved':''):d.status;c.root.dataset.s=st;
+  c.yes.setAttribute('aria-pressed',st==='approved');if(c.no)c.no.setAttribute('aria-pressed',st==='rejected');
+  if(c.why){c.why.hidden=st!=='rejected';if(document.activeElement!==c.note)c.note.value=d&&d.note||''}
+  c.root.hidden=onlyTodo&&!!d}};
+let queue=Promise.resolve();
+const save=(k,d)=>{const old=saved[k];if(d)saved[k]=d;else delete saved[k];paint();
+ if(!db)return;
+ queue=queue.then(()=>d?db.doc('decisions/'+k).set(d):db.doc('decisions/'+k).delete()).then(()=>say(''),()=>{if(saved[k]===d){if(old)saved[k]=old;else delete saved[k]}paint();say('That answer was not saved. Check your connection and tap again.')})};
+const now=()=>new Date().toISOString();
+for(const s of D.sections){const h=el('h2',0,s.title),p=el('p',0,s.mode==='one'?'Pick one.':'Use or reject each one.'),g=el('div','grid'+(s.mode==='one'?' one':''));
+ for(const i of s.items){const a=el('article');if(i.media){const m=el('div','media');let v;
+   if(i.media.endsWith('.mp4')){v=el('video');v.controls=v.muted=v.loop=v.playsInline=true;v.preload='metadata';if(i.poster)v.poster=i.poster}else{v=el('img');v.loading='lazy';v.alt=i.label||i.text||''}
+   v.src=i.media;m.append(v,el('span','n',i.n));a.append(m)}
+  const t=el('div','txt');if(i.text)t.append(el('p','big',i.text));if(i.label)t.append(el('p','src',i.label));
+  if(i.quote){const q=el('p');q.append(el('q',0,i.quote));t.append(q)}if(i.line)t.append(el('p','for','For the line: '+i.line));
+  for(const w of i.warnings||[])t.append(el('p','warn',w));
+  if(/^https:\/\//.test(i.url||'')){const x=el('a',0,'Open the source page');x.href=i.url;x.target='_blank';x.rel='noopener';const r=el('p');r.append(x);t.append(r)}
+  const b=el('div','act'),c={root:a};c.yes=el('button',0,s.mode==='one'?'Pick this one':'Use it');b.append(c.yes);
+  if(s.mode==='one')c.yes.onclick=()=>{const d=saved[s.key];save(s.key,d&&d.choice===i.id?null:{kind:'pick',section:s.key,choice:i.id,sha256:i.sha256,at:now()})};
+  else{const set=x=>()=>{const d=saved[i.key];save(i.key,d&&d.status===x?null:{kind:'vet',asset_id:i.id,status:x,sha256:i.sha256,at:now()})};
+   c.no=el('button','no','Reject');b.append(c.no);c.yes.onclick=set('approved');c.no.onclick=set('rejected');
+   c.why=el('div','why');const l=el('label',0,'What is wrong with it? (optional)');c.note=el('input');c.note.id=l.htmlFor='note-'+i.key;c.note.maxLength=300;c.why.append(l,c.note);
+   c.note.onchange=()=>{const d=saved[i.key];if(d&&d.status==='rejected')save(i.key,{...d,note:c.note.value.trim()})}}
+  a.append(t,b);if(c.why)a.append(c.why);cards[s.key+'/'+i.id]=c;g.append(a)}
+ $('main').append(h,p,g)}
+$('todo').onclick=e=>{onlyTodo=!onlyTodo;e.currentTarget.setAttribute('aria-pressed',onlyTodo);paint()};
+$('copy').onclick=async e=>{const b=e.currentTarget,L=[];
+ for(const s of D.sections)if(s.mode==='one'){const i=s.items.find(i=>saved[s.key]&&i.id===saved[s.key].choice);L.push(s.title+': '+(i?'number '+i.n:'no answer'))}
+ else for(const i of s.items){const d=saved[i.key];L.push(i.n+': '+(d?d.status+(d.note?' ('+d.note+')':''):'no answer'))}
+ try{await navigator.clipboard.writeText(L.join('\n'));b.textContent='Copied'}catch{b.textContent='Could not copy'}setTimeout(()=>b.textContent='Copy answers',2000)};
+paint();
+const slow=setTimeout(()=>say('Answers cannot be saved right now. You can still tap, then use "Copy answers" at the end of the page and paste them to Claude.'),10000);
+(async()=>{db=await window.claude?.use('db')??null;if(!db)return;
+ for(const k of Object.keys(saved))save(k,saved[k]);
+ db.collection('decisions').onSnapshot(s=>{clearTimeout(slow);say('');for(const x of s.docs){const d=x.data();if(valid(x.id,d))saved[x.id]=d}
+  if(!s.metadata.fromCache)for(const k of Object.keys(saved))if(!s.metadata.hasPendingWrites&&!s.docs.some(x=>x.id===k))delete saved[k];paint()},()=>say('Your earlier answers could not be loaded.'))})().catch(()=>{});
+}</script></body></html>

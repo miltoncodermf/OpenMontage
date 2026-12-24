@@ -77,6 +77,12 @@ _MAX_FILE_SIZE_BYTES = 150 * 1024 * 1024  # 150 MB
 # not set `filters.max_duration`. Other adapters can stay loose.
 _DEFAULT_MAX_DURATION_SECONDS = 180.0
 
+# With ``open_license`` the search covers every collection but only items whose uploader states a public domain, CC BY or
+# CC BY-SA licence. Most uploads state none, so without this nearly every hit is refused later. Park service, agency and
+# community films run longer than social clips, hence the higher ceiling.
+_OPEN_LICENSE = r"licenseurl:(*publicdomain* OR *licenses\/by\/* OR *licenses\/by-sa\/*)"
+_OPEN_LICENSE_MAX_DURATION_SECONDS = 1800.0
+
 # Stop words and very short tokens are dropped from the user query
 # before the query cascade so they don't dilute Solr relevance. Kept
 # small and deliberate — we're only killing words that reliably hurt
@@ -142,7 +148,7 @@ class ArchiveOrgSource:
 
         import requests  # lazy
 
-        for _label, solr_q in self._build_queries(query):
+        for _label, solr_q in (_open_license_queries(query) if filters.open_license else self._build_queries(query)):
             params = [
                 ("q", solr_q),
                 ("fl[]", "identifier"),
@@ -327,7 +333,7 @@ class ArchiveOrgSource:
             return None
 
         files = meta.get("files") or []
-        picked = _pick_video_file(files)
+        picked = _widest_video_file(files) if filters.open_license else _pick_video_file(files)
         if picked is None:
             return None
 
@@ -340,7 +346,7 @@ class ArchiveOrgSource:
         # ever wants a few seconds per clip.
         effective_max_duration = filters.max_duration
         if effective_max_duration is None:
-            effective_max_duration = _DEFAULT_MAX_DURATION_SECONDS
+            effective_max_duration = _OPEN_LICENSE_MAX_DURATION_SECONDS if filters.open_license else _DEFAULT_MAX_DURATION_SECONDS
 
         if (
             filters.min_duration is not None
@@ -410,6 +416,18 @@ class ArchiveOrgSource:
 # ----------------------------------------------------------------------
 
 
+def _open_license_queries(user_query: str) -> list[tuple[str, str]]:
+    """All words, then the two longest. Never a single loose word: that finds films about something else."""
+    words = [w for w in re.findall(r"\w+", user_query) if len(w) >= 3 and w.lower() not in _STOP_WORDS | _SOURCE_HINT_TOKENS]
+    if not words:
+        return []
+    tries = [words]
+    if len(words) > 2:
+        tries.append(sorted(words, key=len, reverse=True)[:2])
+    base = f"mediatype:movies AND {_OPEN_LICENSE} AND NOT collection:audio_religion"
+    return [(f"open_{len(t)}", f"{base} AND ({' AND '.join(t)})") for t in tries]
+
+
 def _looks_like_year(token: str) -> bool:
     """True if token is a bare year or year-with-decade-suffix.
 
@@ -468,6 +486,17 @@ def _pick_video_file(files: list[dict]) -> Optional[dict]:
         )
         return affordable[0]
     return None
+
+
+def _widest_video_file(files: list[dict]) -> Optional[dict]:
+    """The sharpest version under the size cap. The site's own "h.264" copies are 480p even when the upload is HD."""
+    playable = [
+        f for f in files
+        if str(f.get("name") or "").lower().endswith((".mp4", ".mov", ".m4v", ".mkv", ".webm", ".mpg", ".mpeg"))
+        and 0 < _safe_int(f.get("size")) <= _MAX_FILE_SIZE_BYTES
+        and f.get("private") != "true"
+    ]
+    return max(playable, key=lambda f: (_safe_int(f.get("width")), _safe_int(f.get("size"))), default=None)
 
 
 _HMS_RE = re.compile(r"^(\d+):(\d+):(\d+(?:\.\d+)?)$")

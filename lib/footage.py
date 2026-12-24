@@ -99,7 +99,7 @@ def source_key(asset: dict[str, Any]) -> str:
 
 def real_world_share(cuts: list[dict[str, Any]], asset_manifest: dict[str, Any]) -> float:
     """Share of the runtime showing sourced clips, sourced photos or web evidence."""
-    online = {Path(str(a["path"])).name for a in asset_manifest.get("assets", []) if is_online(a) and a.get("path")}
+    online = {Path(str(a["path"])).name for a in asset_manifest.get("assets", []) if is_online(a) and asset_type(a) != "ai_image" and a.get("path")}
     total = sum(c["out_seconds"] - c["in_seconds"] for c in cuts)
     real = sum(c["out_seconds"] - c["in_seconds"] for c in cuts
                if c.get("type") in EVIDENCE_VISUAL_TYPES or Path(str(c.get("source") or "")).name in online)

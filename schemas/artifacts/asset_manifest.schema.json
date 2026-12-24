@@ -22,7 +22,7 @@
               "animation", "3d_asset", "3d_world", "code_snippet", "subtitle",
               "font", "lut", "presenter_video", "screen_recording", "screenshot",
               "chart", "broll", "generated_broll_video",
-              "sourced_image", "sourced_clip", "sandbox_capture", "presenter_matte",
+              "sourced_image", "sourced_clip", "web_evidence", "ai_image", "sandbox_capture", "presenter_matte",
               "presenter_loop", "onboarding_source"
             ]
           },
@@ -33,7 +33,7 @@
               "animation", "3d_asset", "3d_world", "code_snippet", "subtitle",
               "font", "lut", "presenter_video", "screen_recording", "screenshot",
               "chart", "broll", "generated_broll_video",
-              "sourced_image", "sourced_clip", "sandbox_capture", "presenter_matte",
+              "sourced_image", "sourced_clip", "web_evidence", "ai_image", "sandbox_capture", "presenter_matte",
               "presenter_loop", "onboarding_source"
             ]
           },

@@ -23,6 +23,8 @@ import { CaptionOverlay, CaptionProps, WordCaption } from "./components/CaptionO
 import { SectionTitle } from "./components/SectionTitle";
 import { StatReveal } from "./components/StatReveal";
 import { HeroTitle } from "./components/HeroTitle";
+import { Thumbnail, ThumbnailText } from "./components/Thumbnail";
+import { HookTitle } from "./components/HookTitle";
 import { AnimeScene } from "./components/AnimeScene";
 import type { CameraMotion } from "./components/AnimeScene";
 import { TerminalScene } from "./components/TerminalScene";
@@ -30,6 +32,7 @@ import type { TerminalStep } from "./components/TerminalScene";
 import { ScreenshotScene } from "./components/ScreenshotScene";
 import type { ScreenshotStep } from "./components/ScreenshotScene";
 import { ProviderChip } from "./components/ProviderChip";
+import { CJK, LanguageContext, useChineseFont } from "./lib/language";
 import { resolveAsset } from "./lib/resolveAsset";
 import type { ParticleType } from "./components/ParticleOverlay";
 import { resolveTheme, type ThemeConfig, DEFAULT_THEME } from "./Root";
@@ -304,10 +307,13 @@ interface Cut {
   // Maps, charts, numbers and structure cards that build on cue (type: "graphic_scene")
   graphic?: GraphicSpec;
   sourceLabel?: string;
+  /** Start this many seconds into the scene, for a cut-down that enters it late (lib/shorts.py). */
+  scene_offset_seconds?: number;
 }
 
 interface Overlay {
-  type: "section_title" | "stat_reveal" | "hero_title" | "provider_chip" | "label";
+  type: "section_title" | "stat_reveal" | "hero_title" | "provider_chip" | "label" | "hook_title" | "thumbnail";
+  thumbnail?: ThumbnailText;
   // label: free-text overlay placed by a normalized rect (scene-plan layout.overlays)
   kind?: string;
   rect?: { x: number; y: number; w: number; h: number };
@@ -355,6 +361,8 @@ export interface ExplainerProps {
   };
   captionProps?: CaptionProps; // extra CaptionOverlay props, applied last
   audio?: AudioConfig;
+  /** "zh": Chinese font, no spaces between caption words, and the scenes' own words in Chinese. */
+  language?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -979,6 +987,12 @@ const OverlayRenderer: React.FC<{ overlay: Overlay; theme: ThemeConfig }> = ({
   overlay,
   theme,
 }) => {
+  if (overlay.type === "hook_title") {
+    return <HookTitle text={overlay.text ?? ""} accentColor={overlay.accentColor || theme.accentColor} fontFamily={theme.headingFont} />;
+  }
+  if (overlay.type === "thumbnail" && overlay.thumbnail) {
+    return <Thumbnail {...overlay.thumbnail} fontFamily={theme.headingFont} />;
+  }
   if (overlay.type === "section_title") {
     return (
       <SectionTitle
@@ -1039,9 +1053,13 @@ export const Explainer: React.FC<ExplainerProps> = (props) => {
   const { fps, durationInFrames } = useVideoConfig();
 
   // Resolve theme from props — playbook name, theme name, or custom themeConfig
-  const theme = resolveTheme(props as Record<string, unknown>);
+  const base = resolveTheme(props as Record<string, unknown>);
+  const zh = props.language === "zh";
+  useChineseFont(props, props.language);
+  const theme = zh ? { ...base, headingFont: `${base.headingFont || fontFamily}, ${CJK}`, bodyFont: `${base.bodyFont}, ${CJK}` } : base;
 
   return (
+    <LanguageContext.Provider value={props.language || "en"}>
     <AbsoluteFill style={{ background: theme.backgroundColor, fontFamily: theme.headingFont || fontFamily }}>
       {/* Layer 0: Animated gradient background — driven by theme */}
       <AnimatedBackground theme={theme} />
@@ -1053,7 +1071,13 @@ export const Explainer: React.FC<ExplainerProps> = (props) => {
 
         return (
           <Sequence key={cut.id} from={from} durationInFrames={duration}>
-            <SceneRenderer cut={cut} theme={theme} />
+            {cut.scene_offset_seconds ? (
+              <Sequence from={-Math.round(cut.scene_offset_seconds * fps)}>
+                <SceneRenderer cut={cut} theme={theme} />
+              </Sequence>
+            ) : (
+              <SceneRenderer cut={cut} theme={theme} />
+            )}
           </Sequence>
         );
       })}
@@ -1082,6 +1106,7 @@ export const Explainer: React.FC<ExplainerProps> = (props) => {
           color={theme.textColor}
           highlightColor={theme.captionHighlightColor}
           backgroundColor={theme.captionBackgroundColor}
+          {...(zh ? { wordSeparator: "", fontFamily: theme.headingFont } : {})}
           {...props.captionProps}
         />
       )}
@@ -1121,5 +1146,6 @@ export const Explainer: React.FC<ExplainerProps> = (props) => {
         />
       )}
     </AbsoluteFill>
+    </LanguageContext.Provider>
   );
 };

@@ -1,5 +1,6 @@
 import React from "react";
 import { AbsoluteFill, Easing, Img, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { CJK } from "../../lib/language";
 import { resolveAsset } from "../../lib/resolveAsset";
 
 /**
@@ -39,7 +40,7 @@ const INK = "#16181D";
 const PAPER = "#FFFFFF";
 const MUTED = "#5B6270";
 const MARKER = "rgba(255, 214, 10, 0.55)";
-const BODY = "Inter, 'Helvetica Neue', Arial, sans-serif";
+const BODY = `Inter, 'Helvetica Neue', Arial, ${CJK}, sans-serif`;
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const ease = Easing.bezier(0.3, 0, 0.15, 1);
 
@@ -51,10 +52,12 @@ const useUnit = () => {
 /** The source line every online asset carries. Rendered above everything else in the scene. */
 export const SourceLabel: React.FC<{ text: string }> = ({ text }) => {
   const u = useUnit();
+  const { width, height } = useVideoConfig();
   return (
     <div
       style={{
-        position: "absolute", left: 40 * u, bottom: 36 * u, maxWidth: "70%", zIndex: 30,
+        // In a vertical video the platform's own buttons and caption cover the bottom.
+        position: "absolute", left: 40 * u, bottom: (height > width ? 330 : 36) * u, maxWidth: height > width ? "82%" : "70%", zIndex: 30,
         padding: `${10 * u}px ${20 * u}px`, borderRadius: 8 * u, background: "rgba(16,18,23,0.86)", color: "#FFFFFF",
         fontFamily: BODY, fontSize: 28 * u, fontWeight: 600, lineHeight: 1.25,
       }}
@@ -72,14 +75,16 @@ const Field: React.FC<{ accent: string; children: React.ReactNode }> = ({ accent
 );
 
 /** Page or document: opens on the capture, pushes in to the quote, then a highlighter runs along its lines. */
-const CaptureScene: React.FC<SceneProps & { paper: boolean }> = ({ spec, accentColor, paper }) => {
+const CaptureScene: React.FC<SceneProps & { paper: boolean }> = ({ spec, accentColor, paper: isDocument }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames, width: W, height: H } = useVideoConfig();
   const u = useUnit();
+  const tall = H > W;
+  const paper = isDocument || tall; // a wide page would lose the quote's ends in a vertical frame
   const iw = spec.imageWidth || 2560;
   const ih = spec.imageHeight || 1440;
   // Pages fill the frame; a portrait document sits on the desk, wider than tall crops allow.
-  const base = paper ? Math.min((W * 0.62) / iw, (H * 1.5) / ih) : Math.max(W / iw, H / ih);
+  const base = tall ? (W * 0.94) / iw : paper ? Math.min((W * 0.62) / iw, (H * 1.5) / ih) : Math.max(W / iw, H / ih);
   const w = iw * base;
   const h = ih * base;
   const boxes = spec.boxes || [];
@@ -94,7 +99,7 @@ const CaptureScene: React.FC<SceneProps & { paper: boolean }> = ({ spec, accentC
     const x2 = Math.max(...boxes.map((b) => b.x + b.w)) * w;
     const y1 = Math.min(...boxes.map((b) => b.y)) * h;
     const y2 = Math.max(...boxes.map((b) => b.y + b.h)) * h;
-    zoom = spec.zoom ?? Math.max(1, Math.min(2.6, (W * 0.8) / (x2 - x1), (H * 0.55) / (y2 - y1)));
+    zoom = spec.zoom ?? Math.max(1, Math.min(tall ? 4 : 2.6, (W * (tall ? 0.92 : 0.8)) / (x2 - x1), (H * 0.55) / (y2 - y1)));
     cx = (x1 + x2) / 2;
     cy = (y1 + y2) / 2;
   }
@@ -176,9 +181,10 @@ const useCard = () => {
 const ArticleCard: React.FC<SceneProps> = ({ spec, accentColor, headingFont }) => {
   const { u, transform, revealSeconds } = useCard();
   const headline = spec.headline || spec.quote || "";
+  const { width: W, height: H } = useVideoConfig();
   return (
     <Field accent={accentColor}>
-      <div style={{ position: "absolute", inset: `${90 * u}px ${90 * u}px ${130 * u}px`, display: "flex", background: PAPER, borderRadius: 18 * u, overflow: "hidden", transform, boxShadow: `0 ${20 * u}px ${60 * u}px rgba(20,24,32,0.2)` }}>
+      <div style={{ position: "absolute", inset: W < H ? `${230 * u}px ${60 * u}px ${640 * u}px` : `${90 * u}px ${90 * u}px ${130 * u}px`, display: "flex", flexDirection: W < H ? "column-reverse" : "row", background: PAPER, borderRadius: 18 * u, overflow: "hidden", transform, boxShadow: `0 ${20 * u}px ${60 * u}px rgba(20,24,32,0.2)` }}>
         <div style={{ flex: spec.image ? "0 0 58%" : 1, minWidth: 0, padding: `${64 * u}px ${60 * u}px`, boxSizing: "border-box", display: "flex", flexDirection: "column", justifyContent: "center", gap: 28 * u }}>
           <div style={{ fontFamily: BODY, fontSize: 34 * u, fontWeight: 700, color: INK, borderBottom: `${5 * u}px solid ${accentColor}`, paddingBottom: 14 * u, alignSelf: "flex-start" }}>{spec.outlet}</div>
           <div style={{ fontFamily: headingFont || BODY, fontSize: fitSize(headline, [[45, 92], [80, 76], [120, 62]], 50) * u, fontWeight: 800, lineHeight: 1.12, color: INK, overflowWrap: "anywhere" }}>
@@ -202,9 +208,11 @@ const ArticleCard: React.FC<SceneProps> = ({ spec, accentColor, headingFont }) =
 const QuoteCard: React.FC<SceneProps> = ({ spec, accentColor, headingFont }) => {
   const { u, transform, revealSeconds } = useCard();
   const quote = spec.quote || "";
+  const { width, height } = useVideoConfig();
+  const tall = height > width;
   return (
     <Field accent={accentColor}>
-      <AbsoluteFill style={{ padding: `${100 * u}px ${150 * u}px ${170 * u}px`, justifyContent: "center", transform }}>
+      <AbsoluteFill style={{ padding: tall ? `${200 * u}px ${70 * u}px ${640 * u}px` : `${100 * u}px ${150 * u}px ${170 * u}px`, justifyContent: "center", transform }}>
         <div style={{ borderLeft: `${14 * u}px solid ${accentColor}`, paddingLeft: 56 * u }}>
           <div style={{ fontFamily: headingFont || BODY, fontSize: fitSize(quote, [[70, 104], [130, 82], [210, 66]], 52) * u, fontWeight: 700, lineHeight: 1.2, color: INK }}>
             <RevealText text={`“${quote}”`} from={0} seconds={revealSeconds} />
@@ -223,10 +231,12 @@ const SocialPost: React.FC<SceneProps> = ({ spec, accentColor }) => {
   const { u, transform, revealSeconds } = useCard();
   const name = spec.author || spec.outlet || "";
   const text = spec.quote || "";
+  const { width, height } = useVideoConfig();
+  const tall = height > width;
   return (
     <Field accent={accentColor}>
-      <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", paddingBottom: 60 * u }}>
-        <div style={{ width: 1240 * u, padding: 64 * u, boxSizing: "border-box", background: PAPER, borderRadius: 32 * u, transform, boxShadow: `0 ${20 * u}px ${60 * u}px rgba(20,24,32,0.2)`, fontFamily: BODY, color: INK }}>
+      <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", paddingBottom: (tall ? 420 : 60) * u }}>
+        <div style={{ width: (tall ? 980 : 1240) * u, padding: 64 * u, boxSizing: "border-box", background: PAPER, borderRadius: 32 * u, transform, boxShadow: `0 ${20 * u}px ${60 * u}px rgba(20,24,32,0.2)`, fontFamily: BODY, color: INK }}>
           <div style={{ display: "flex", alignItems: "center", gap: 28 * u, marginBottom: 36 * u }}>
             <div style={{ width: 96 * u, height: 96 * u, borderRadius: "50%", background: accentColor, color: PAPER, fontSize: 46 * u, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{name.slice(0, 1).toUpperCase()}</div>
             <div>

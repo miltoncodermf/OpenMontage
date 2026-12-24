@@ -12,6 +12,7 @@
 - Output `artifacts/script.json` with scene IDs (`s1`, `s2`, …), narration text, estimated durations, presenter marks.
 - Run the `critic.script` pass (deep tier) before checkpointing: pacing, claim sourcing, hook strength.
 - **Numbers:** every number, also in words ("a quarter", "two million"), needs a fact in `fact_sheet.json` that states it, with a source and `published_at`. `lib/content_checks.number_problems` must return `[]` for the narration.
+- **News and science modes:** set `metadata.mode` and `metadata.roles` (`{section id: part}`) and write the parts in the order given in `config/topic-tutorial/video_modes.yaml`. News: the event in the first sentence, who says so, then plainly what nobody knows yet; no guesses about causes or blame. Science: one question, one mechanism told as cause and effect, the evidence for it, and where it stops being true. `lib/video_modes.mode_problems(script, fact_sheet)` must return `[]`.
 - **Phrasing:** at most one "it's not X, it's Y" a minute (`phrasing_problems`).
 - Set `metadata.hook_type` (`consequence`, `question`, `number`, `myth`, `demo`, `story`, `contrast`, `prediction`) and `metadata.topic_area` (for example `software`, `science`, `finance`, `legal`, `health`). Read `projects/footage_ledger.json` first and pick a hook type the last four videos did not use.
 
