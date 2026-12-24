@@ -48,20 +48,47 @@ def test_chinese_numbers():
     assert 2e6 in lv.chinese_numbers("两百万")
 
 
-def test_speech_and_captions_follow_the_original(tmp_path):
-    def say(text, wav, speed):
-        sf.write(str(wav), 0.3 * np.ones(int(24000 * 1.7 / speed), dtype="float32"), 24000)
+def _record(seconds, quiet=False):
+    def say(i, text, wav):
+        sf.write(str(wav), (0.0 if quiet else 0.3) * np.ones(int(24000 * seconds), dtype="float32"), 24000)
+    return say
 
+
+def test_scenes_follow_the_voice(tmp_path):
     props = _props()
-    made = lv.speak(props, LINES, say, tmp_path / "zh.wav")
+    made = lv.speak(LINES, _record(3.0), tmp_path / "zh.wav", pauses=[0.5, 1.0])
     assert made["problems"] == [] and (tmp_path / "zh.wav").is_file()
-    assert [round(a, 2) for a, _ in made["spans"]] == [0.0, 2.0]
-    zh = lv.localize(props, GOOD, LINES, made["spans"], "zh.wav")
+    assert [a for a, _ in made["spans"]] == [0.15, 3.65] and made["seconds"] == 7.65
+    zh = lv.localize(props, GOOD, LINES, made, "zh.wav")
+    a, b = zh["cuts"]
+    assert (a["in_seconds"], a["out_seconds"], b["out_seconds"]) == (0, 3.65, 7.65)
+    assert a["scene_clock"] == [[0, 0], [3.65, 2]] and b["scene_clock"][-1] == [4.0, 2.5]
     assert zh["language"] == "zh" and zh["audio"]["narration"]["src"] == "zh.wav" and zh["audio"]["music"]["src"] == "m.wav"
-    assert zh["cuts"][0]["graphic"]["content"]["countries"][0] == {"name": "Peru", "tone": "wet", "label": "大雨"}
-    assert "".join(w["word"] for w in zh["captions"]) == "降雨减少了25%60多人离开" and zh["captions"][-1]["endMs"] == round(made["spans"][1][1] * 1000)
-    slow = lv.speak(props, LINES, lambda t, w, s: sf.write(str(w), 0.3 * np.ones(24000 * 4, dtype="float32"), 24000), tmp_path / "slow.wav")
-    assert "shorten" in slow["problems"][0] and not (tmp_path / "slow.wav").exists()
+    assert a["graphic"]["content"]["countries"][0] == {"name": "Peru", "tone": "wet", "label": "大雨"}
+    assert "".join(w["word"] for w in zh["captions"]) == "降雨减少了25%60多人离开"
+
+
+def test_captions_sit_on_the_recognised_words():
+    heard = [("降雨", 0.5, 1.0), ("剪", 1.0, 1.2), ("少了", 1.2, 1.6), ("25%", 2.4, 3.0)]
+    words = lv._caption_words(LINES[0], 10.0, 13.2, heard)
+    at = {w["word"]: w["startMs"] for w in words}
+    assert at["降"] == 10500 and at["25%"] == 12400 and 11000 <= at["减"] <= 11200
+    assert all(x["startMs"] <= x["endMs"] <= y["startMs"] for x, y in zip(words, words[1:]))
+
+
+def test_one_recording_of_several_sentences_is_split_where_they_are_heard(tmp_path):
+    heard = [("降雨减少了", 0.2, 1.4), ("25%", 1.6, 2.4), ("60多人", 3.5, 4.4), ("离开", 4.6, 5.2)]
+    made = lv.speak(LINES, _record(5.5), tmp_path / "zh.wav", together=[2], pauses=[1.0], hear=lambda wav: heard)
+    assert made["problems"] == [] and made["spans"] == [(0.35, 2.55), (3.65, 5.35)]
+    with pytest.raises(ValueError, match="hear"):
+        lv.speak(LINES, _record(5.5), tmp_path / "x.wav", together=[2])
+
+
+def test_bad_recordings_are_refused(tmp_path):
+    assert "silent" in lv.speak(LINES, _record(2, quiet=True), tmp_path / "a.wav")["problems"][0]
+    assert "syllables a second" in lv.speak(LINES, _record(0.8), tmp_path / "b.wav")["problems"][0]
+    wrong = lv.speak(LINES, _record(2.5), tmp_path / "c.wav", hear=lambda wav: [("完全不同的话", 0.1, 2.0)])
+    assert "heard" in wrong["problems"][0] and not (tmp_path / "c.wav").exists()
 
 
 def test_rednote_post():

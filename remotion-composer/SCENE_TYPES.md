@@ -100,7 +100,7 @@ End on the receipt: the last `focus` holds the key line or result until the scen
 
 `hook_title` (`text`) is the headline a vertical video opens with. `thumbnail` is drawn by `lib/thumbnails.py` only.
 
-Props for other versions: `language: "zh"` switches built-in words, map names and the font to Chinese; `canvas: {width, height}` sets the size; `scene_offset_seconds` on a cut starts its scene part-way in, for shorts.
+Props for other versions: `language: "zh"` switches built-in words, map names and the font to Chinese; `canvas: {width, height}` sets the size; `scene_offset_seconds` on a cut starts its scene part-way in, for shorts; `scene_clock` plays a scene on the clock of a slower voice.
 
 ---
 

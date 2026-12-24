@@ -1,6 +1,7 @@
 import {
   AbsoluteFill,
   Audio,
+  Freeze,
   Img,
   OffthreadVideo,
   Sequence,
@@ -309,6 +310,8 @@ interface Cut {
   sourceLabel?: string;
   /** Start this many seconds into the scene, for a cut-down that enters it late (lib/shorts.py). */
   scene_offset_seconds?: number;
+  /** [seconds since the cut, seconds inside the scene]; written by lib/localized_version.py. */
+  scene_clock?: [number, number][];
 }
 
 interface Overlay {
@@ -1048,6 +1051,18 @@ const OverlayRenderer: React.FC<{ overlay: Overlay; theme: ThemeConfig }> = ({
 // Main composition
 // ---------------------------------------------------------------------------
 
+/** Plays a scene on another clock: `points` are [seconds since the cut, seconds inside the scene]. Used when a translated voice is slower. */
+const SceneClock: React.FC<{ points: [number, number][]; children: React.ReactNode }> = ({ points, children }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const inside = interpolate(frame / fps, points.map((p) => p[0]), points.map((p) => p[1]), { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  return (
+    <Freeze frame={inside * fps}>
+      <Sequence durationInFrames={Math.ceil(points[points.length - 1][1] * fps) + 1}>{children}</Sequence>
+    </Freeze>
+  );
+};
+
 export const Explainer: React.FC<ExplainerProps> = (props) => {
   const { cuts, overlays, captions, audio } = props;
   const { fps, durationInFrames } = useVideoConfig();
@@ -1071,7 +1086,11 @@ export const Explainer: React.FC<ExplainerProps> = (props) => {
 
         return (
           <Sequence key={cut.id} from={from} durationInFrames={duration}>
-            {cut.scene_offset_seconds ? (
+            {cut.scene_clock ? (
+              <SceneClock points={cut.scene_clock}>
+                <SceneRenderer cut={cut} theme={theme} />
+              </SceneClock>
+            ) : cut.scene_offset_seconds ? (
               <Sequence from={-Math.round(cut.scene_offset_seconds * fps)}>
                 <SceneRenderer cut={cut} theme={theme} />
               </Sequence>

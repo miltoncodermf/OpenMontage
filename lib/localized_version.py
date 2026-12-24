@@ -3,13 +3,14 @@
 1. ``strings_to_translate`` lists each distinct text the viewer can read and ``shorts.sentences`` the narration.
 2. The agent translates them (no extra AI service). ``|`` in a narration sentence marks where a caption page ends.
 3. ``translation_problems`` finds what was missed, numbers that changed and captions that are too long.
-4. ``speak`` makes one sound file per sentence and fits it in the time of the original, so scenes and cues stay in step.
-5. ``localize`` returns the new props. ``lib/shorts.vertical`` gives them the phone layout.
+4. ``speak`` records the narration in a few directed takes and joins them. The voice sets the pace.
+5. ``localize`` returns the new props, with the scenes stretched to follow the voice. ``lib/shorts.vertical`` gives the phone layout.
 """
 
 from __future__ import annotations
 
 import copy
+import difflib
 import hashlib
 import re
 from pathlib import Path
@@ -19,7 +20,8 @@ from lib.content_checks import find_numbers
 from lib.shorts import sentences
 
 MAX_PAGE_WIDTH = 12.5  # caption page width in Chinese characters at the vertical size; digits and Latin count about half
-GAP, MAX_SPEED, MIN_FILL = 0.12, 1.25, 0.55
+LEAD_IN = 0.15
+MIN_PACE, MAX_PACE = 1.6, 5.2  # syllables a second, pauses inside the sentence included
 # Values under these keys are never words for the viewer.
 _NOT_WORDS = {"id", "type", "source_path", "image", "src", "path", "url", "template", "kind", "tone", "status", "target", "within", "animation",
               "language", "lang", "icon", "backgroundImage", "backgroundVideo", "presenterVideo", "color", "accentColor", "backgroundColor", "sky"}
@@ -113,80 +115,175 @@ def _pages(sentence: str) -> list[str]:
     return [p for p in pages if p]
 
 
-def _caption_words(sentence: str, start: float, end: float) -> list[dict[str, Any]]:
-    """Captions share the sentence's time by length: Mandarin syllables are close to equally long."""
-    pages = [re.findall(r"[\d.,%+°A-Za-z/-]+|\S| ", p) for p in _pages(sentence)]
+def _tokens(sentence: str) -> list[list[str]]:
+    return [re.findall(r"[\d.,%+°A-Za-z/-]+|\S| ", p) for p in _pages(sentence)]
+
+
+def _caption_words(sentence: str, start: float, end: float, heard: list[tuple[str, float, float]] | None = None) -> list[dict[str, Any]]:
+    """Captions of one sentence. ``heard`` is what a speech recogniser made of the recording, as (text, start, end) from the
+    start of the sentence: words it got right are placed exactly, the others between them. Without it, time is shared by length."""
+    pages = _tokens(sentence)
     pause = 1.2  # a comma or full stop between pages takes about as long as this many syllables
     weights = [[max(1.0, _width(w) * 1.4) if len(w) > 1 else 0.0 if w == " " else 1.0 for w in p] for p in pages]
     unit = (end - start) / (sum(map(sum, weights)) + pause * (len(pages) - 1))
-    out, at = [], start
-    for page, share in zip(pages, weights):
-        for word, w in zip(page, share):
-            out.append({"word": word, "startMs": round(at * 1000), "endMs": round((at + w * unit) * 1000)})
+    marks, at = [], 0.0
+    for share in weights:
+        for w in share:
+            marks.append([at, at + w * unit])
             at += w * unit
-        out[-1]["pageBreakAfter"] = True
         at += pause * unit
+    words = [w for p in pages for w in p]
+    if heard:
+        marks = _place(words, marks, heard, end - start)
+    out, i = [], 0
+    for page in pages:
+        for word in page:
+            out.append({"word": word, "startMs": round((start + marks[i][0]) * 1000), "endMs": round((start + marks[i][1]) * 1000)})
+            i += 1
+        out[-1]["pageBreakAfter"] = True
     return out
 
 
-def speak(props: dict[str, Any], narration: list[str], say: Callable[[str, Path, float], Any], out: Path | str, voice: str = "") -> dict[str, Any]:
-    """Make the narration track. ``say(text, wav_path, speed)`` writes one sentence; ``voice`` names it, so
-    sentences that did not change are not spoken again.
+def _characters(heard: list[tuple[str, float, float]]) -> list[tuple[str, float, float]]:
+    out = []
+    for text, a, b in heard:
+        text = re.sub(r"[^\w%]", "", text)
+        out += [(c, a + (b - a) * k / len(text), a + (b - a) * (k + 1) / len(text)) for k, c in enumerate(text)]
+    return out
 
-    Each sentence starts when the original one does. One that is too long is spoken faster, up to 1.25 times; beyond that
-    it has to be shortened. Returns ``{"spans", "problems"}``; the file is written only when nothing is wrong.
+
+def _place(words: list[str], guess: list[list[float]], heard: list[tuple[str, float, float]], length: float) -> list[list[float]]:
+    chars = _characters(heard)
+    owner = [(c, i) for i, w in enumerate(words) for c in w if re.match(r"[\w%]", c)]
+    exact: dict[int, list[float]] = {}
+    for m in difflib.SequenceMatcher(None, [c for c, _ in owner], [c for c, _, _ in chars], autojunk=False).get_matching_blocks():
+        for k in range(m.size):
+            i, (_, a, b) = owner[m.a + k][1], chars[m.b + k]
+            exact[i] = [min(exact.get(i, [a])[0], a), max(exact.get(i, [0, b])[1], b)]
+    if not exact:
+        return guess
+    # A word that was not recognised keeps its share of the gap between its recognised neighbours.
+    known = sorted(exact)
+    before = [(guess[i][0], exact[i][0]) for i in known]
+    ends = [(guess[i][1], exact[i][1]) for i in known]
+    points = sorted({(0.0, 0.0), *before, *ends, (max(length, guess[-1][1]), length)})
+    placed = [exact.get(i) or [_warp(points, guess[i][0]), _warp(points, guess[i][1])] for i in range(len(words))]
+    for left, right in zip(placed, placed[1:]):  # never backwards, never overlapping
+        right[0] = max(right[0], left[0])
+        left[1] = min(max(left[1], left[0]), right[0])
+        right[1] = max(right[1], right[0])
+    return placed
+
+
+def _warp(points: list[tuple[float, float]], x: float) -> float:
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        if x <= x1:
+            return y0 + (y1 - y0) * (max(x, x0) - x0) / (x1 - x0) if x1 > x0 else y1
+    return points[-1][1]
+
+
+def speak(narration: list[str], say: Callable[[int, str, Path], Any], out: Path | str, *, voice: str = "", together: list[int] | None = None,
+          pauses: list[float] | None = None, hear: Callable[[Path], list[tuple[str, float, float]]] | None = None) -> dict[str, Any]:
+    """Make the narration track at the voice's own pace; ``localize`` then lets the scenes follow it.
+
+    ``together`` is how many sentences go in each recording, for example ``[5, 7]``. Longer recordings sound like one person
+    telling a story; sentences recorded one by one jump in pitch and mood. ``say(k, text, wav_path)`` makes recording ``k``
+    with its own direction (feeling, pace, where to pause). ``voice`` names the voice and the directions, so a recording that
+    did not change is not made again. ``pauses`` are the seconds of silence after each recording.
+    ``hear(wav_path)`` is a speech recogniser with word times: it finds the sentences in a recording, places the captions and
+    catches a wrong reading. It is needed when a recording holds more than one sentence.
+    Returns ``{"spans", "heard", "seconds", "problems"}``; the file is written only when nothing is wrong.
     """
     import numpy as np
     import soundfile as sf
 
-    lines, out = sentences(props["captions"]), Path(out)
-    total = max(c["out_seconds"] for c in props["cuts"])
-    work = out.parent / f"{out.stem}-sentences"
+    out, together = Path(out), together or [1] * len(narration)
+    if sum(together) != len(narration):
+        raise ValueError(f"together: {sum(together)} sentences, the narration has {len(narration)}")
+    pauses = pauses or [0.6] * len(together)
+    if len(pauses) != len(together):
+        raise ValueError("pauses: one for each recording")
+    if max(together) > 1 and hear is None:
+        raise ValueError("hear: needed to find the sentences inside a recording")
+    work = out.parent / f"{out.stem}-recordings"
     work.mkdir(parents=True, exist_ok=True)
-    spans, problems, takes, rate = [], [], [], 0
-
-    def take(i: int, speed: float):
-        text = narration[i].replace("|", "")
-        wav = work / f"{hashlib.sha256(f'{voice}|{speed:.3f}|{text}'.encode()).hexdigest()[:16]}.wav"
+    spans, heard, problems, pieces, at, rate, n = [], [], [], [], LEAD_IN, 0, 0
+    for k, count in enumerate(together):
+        lines = narration[n: n + count]
+        n += count
+        text = "".join(line.replace("|", "") for line in lines)
+        wav = work / f"{hashlib.sha256(f'{voice}|{k}|{text}'.encode()).hexdigest()[:16]}.wav"
         if not wav.is_file():
-            say(text, wav, speed)
-        audio, sr = sf.read(str(wav), dtype="float32")
+            say(k, text, wav)
+        audio, rate = sf.read(str(wav), dtype="float32")
         audio = audio if audio.ndim == 1 else audio.mean(axis=1)
         loud = np.flatnonzero(np.abs(audio) > 0.01)
-        return (audio[max(0, loud[0] - sr // 50): loud[-1] + sr // 20] if len(loud) else audio), sr
-
-    for i, line in enumerate(lines):
-        room = (lines[i + 1]["start"] if i + 1 < len(lines) else total) - line["start"] - GAP
-        audio, rate = take(i, 1.0)
-        if (need := len(audio) / rate / room) > 1:
-            if need <= MAX_SPEED:
-                audio, rate = take(i, min(MAX_SPEED, need * 1.03))
-                if len(audio) / rate > room:  # voices do not follow the speed exactly
-                    audio, rate = take(i, MAX_SPEED)
-            if len(audio) / rate > room + 0.05:
-                problems.append(f"sentence {i} needs {len(audio) / rate:.1f} s and has {room:.1f} s: shorten {narration[i]!r}")
-        elif need < MIN_FILL and room > 2:
-            problems.append(f"sentence {i} fills only {need:.0%} of its {room:.1f} s: say a little more in {narration[i]!r}")
-        takes.append((line["start"], audio))
-        spans.append((round(line["start"], 3), round(line["start"] + len(audio) / rate, 3)))
+        if not len(loud):
+            problems.append(f"recording {k}: silent")
+            continue
+        first = max(0, loud[0] - rate // 50)
+        audio = audio[first: loud[-1] + rate // 12]
+        length = len(audio) / rate
+        syllables = len(re.findall(r"[\u4e00-\u9fff]|\d+", text))
+        if not MIN_PACE <= syllables / length <= MAX_PACE:
+            problems.append(f"recording {k}: {syllables / length:.1f} syllables a second, natural narration has {MIN_PACE:g} to {MAX_PACE:g}; record it again")
+        words = [(w, max(0.0, a - first / rate), min(length, b - first / rate)) for w, a, b in hear(wav)] if hear else None
+        if words is not None:
+            said = "".join(re.findall(r"\w", "".join(w for w, _, _ in words)))
+            if difflib.SequenceMatcher(None, "".join(re.findall(r"\w", text)), said, autojunk=False).ratio() < 0.7:
+                problems.append(f"recording {k}: heard {said!r} for {text!r}")
+        for a, b in _sentence_times(lines, words, length):
+            spans.append((round(at + a, 3), round(at + b, 3)))
+            heard.append(None if words is None else [(w, x - a, y - a) for w, x, y in words if y > a - 0.05 and x < b + 0.05])
+        pieces.append((at, audio))
+        at += length + pauses[k]
     if not problems:
-        track = np.zeros(int(total * rate) + 1, dtype="float32")
-        for start, audio in takes:
+        track = np.zeros(int(at * rate) + 1, dtype="float32")
+        for start, audio in pieces:
             a = int(start * rate)
-            piece = audio[: len(track) - a]
-            track[a: a + len(piece)] += piece
+            track[a: a + len(audio)] += audio[: len(track) - a]
         sf.write(str(out), track, rate)
-    return {"spans": spans, "problems": problems}
+    return {"spans": spans, "heard": heard, "seconds": round(at, 3), "problems": problems}
 
 
-def localize(props: dict[str, Any], strings: dict[str, str], narration: list[str], spans: list[tuple[float, float]], narration_src: str) -> dict[str, Any]:
-    if problems := translation_problems(props, strings, narration):
+def _sentence_times(lines: list[str], words: list[tuple[str, float, float]] | None, length: float) -> list[tuple[float, float]]:
+    if len(lines) == 1:
+        return [(0.0, length)]
+    placed = _caption_words("|".join(lines), 0.0, length, words)
+    out, i = [], 0
+    for line in lines:
+        size = sum(map(len, _tokens(line)))
+        out.append((placed[i]["startMs"] / 1000, placed[i + size - 1]["endMs"] / 1000))
+        i += size
+    return out
+
+
+def follow_voice(props: dict[str, Any], spans: list[tuple[float, float]], seconds: float) -> dict[str, Any]:
+    """Stretch or tighten the scenes so that each sentence keeps the pictures it had. ``scene_clock`` tells a scene which of its
+    own moments to show, so labels and movements still come on their words."""
+    out, lines = copy.deepcopy(props), sentences(props["captions"])
+    total = max(c["out_seconds"] for c in props["cuts"])
+    points = [(0.0, 0.0), *((line["start"], span[0]) for line, span in list(zip(lines, spans))[1:]), (total, seconds)]
+    for cut, old in zip(out["cuts"], props["cuts"]):
+        a, b, skipped = old["in_seconds"], old["out_seconds"], float(old.get("scene_offset_seconds") or 0)
+        cut["in_seconds"], cut["out_seconds"] = round(_warp(points, a), 3), round(_warp(points, b), 3)
+        inside = [a, *(x for x, _ in points if a + 0.05 < x < b - 0.05), b]
+        cut["scene_clock"] = [[round(_warp(points, x) - cut["in_seconds"], 3), round(x - a + skipped, 3)] for x in inside]
+        cut.pop("scene_offset_seconds", None)
+    for overlay in out.get("overlays") or []:
+        overlay["in_seconds"], overlay["out_seconds"] = (round(_warp(points, overlay[k]), 3) for k in ("in_seconds", "out_seconds"))
+    return out
+
+
+def localize(props: dict[str, Any], strings: dict[str, str], narration: list[str], voice: dict[str, Any], narration_src: str) -> dict[str, Any]:
+    """``voice`` is what ``speak`` returned. Music has to be cut again: the piece now lasts ``voice["seconds"]``."""
+    if problems := translation_problems(props, strings, narration) + voice["problems"]:
         raise ValueError("; ".join(problems[:8]))
-    out = copy.deepcopy(props)
+    out = follow_voice(props, voice["spans"], voice["seconds"])
     for container, key, text in list(_texts(out)):
         container[key] = strings[text]
     out["language"] = "zh"
-    out["captions"] = [w for s, (a, b) in zip(narration, spans) for w in _caption_words(s, a, b)]
+    out["captions"] = [w for s, (a, b), h in zip(narration, voice["spans"], voice["heard"]) for w in _caption_words(s, a, b, h)]
     out["captionStyle"] = {**(out.get("captionStyle") or {}), "wordsPerPage": 14}  # the "|" marks decide the pages
     out["audio"] = {**(out.get("audio") or {}), "narration": {**((out.get("audio") or {}).get("narration") or {}), "src": narration_src}}
     return out
