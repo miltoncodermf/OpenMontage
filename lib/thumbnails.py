@@ -3,9 +3,12 @@
 A thumbnail is one frame of the video itself with a few large words, so it needs no new picture and never shows something the
 video does not contain. The agent writes the options; ``package_problems`` refuses unreadable, repeated or unsupported ones.
 
-    {"thumbnails": [{"id": "a", "cut": "c09", "at": 6.5, "layout": "headline", "text": "Warm water *moved*", "side": "left",
+    {"subject": "El Niño",                                     # what the video is about, in the viewer's words
+     "thumbnails": [{"id": "a", "cut": "c09", "at": 6.5, "layout": "headline", "text": "*El Niño* moved the rain", "side": "left",
                      "content": {...}}],                       # content: optional changes to that graphic, such as another view
      "titles": [{"id": "t1", "text": "..."}]}
+
+Every thumbnail and every title names the subject: a viewer who sees only one of them must know what the video is about.
 
 Layouts: ``headline`` (``text``), ``figure`` (``figure`` and ``text``), ``versus`` (``sides`` and optional ``text``).
 """
@@ -18,6 +21,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -58,6 +62,19 @@ def _words(option: dict[str, Any]) -> str:
     return " ".join([str(option.get("figure") or ""), str(option.get("text") or "").replace("*", ""), *(option.get("sides") or [])]).strip()
 
 
+def _plain(text: str) -> str:
+    """Lower case, no accents, single spaces: "EL NINO" names El Niño too."""
+    letters = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+    return " ".join(letters.casefold().split())
+
+
+def names_subject(text: str, subject: str) -> bool:
+    words = _plain(subject)
+    if _HAN.search(words):
+        return words in _plain(text)
+    return bool(re.search(rf"(?<!\w){re.escape(words)}(?!\w)", _plain(text)))
+
+
 def package_problems(props: dict[str, Any], package: dict[str, Any]) -> list[str]:
     problems, known = [], _known_numbers(props)
     cuts = {c["id"]: c for c in props["cuts"]}
@@ -68,6 +85,11 @@ def package_problems(props: dict[str, Any], package: dict[str, Any]) -> list[str
         problems.append("thumbnails: too alike, use other scenes and layouts")
     if len({t["text"].strip().lower() for t in titles}) < len(titles):
         problems.append("titles: two are the same")
+    subject = str(package.get("subject") or "").strip()
+    if not subject:
+        problems.append("subject: say what the video is about")
+    else:
+        problems += [f"{t['id']}: does not name the subject {subject!r}: {_words(t)!r}" for t in [*thumbs, *titles] if not names_subject(_words(t), subject)]
     for t in thumbs:
         words, cut = _words(t), cuts.get(t.get("cut"))
         needs = {"headline": "text", "figure": "figure", "versus": "sides"}.get(t.get("layout"))
