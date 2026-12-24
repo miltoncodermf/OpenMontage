@@ -195,11 +195,14 @@ def localize(props: dict[str, Any], strings: dict[str, str], narration: list[str
 # --------------------------------------------------------------------------- the RedNote post
 
 def rednote_post_problems(post: dict[str, Any]) -> list[str]:
-    """``{"title", "body", "tags", "ai_label"}``. RedNote cuts titles at 20 characters and holds back AI-made posts that are not marked."""
+    """``{"subject", "title", "body", "tags", "ai_label"}``; the title names the subject. RedNote cuts titles at 20 characters and holds back AI-made posts that are not marked."""
     problems = []
     title, body, tags = str(post.get("title") or ""), str(post.get("body") or ""), post.get("tags") or []
     if not title or _width(title) > 20:
         problems.append(f"title: 1 to 20 characters, this has {_width(title):.0f}")
+    subject = str(post.get("subject") or "")
+    if not subject or subject not in title:
+        problems.append(f"title: must name the subject {subject!r}")
     if not body or len(body) > 1000:
         problems.append(f"body: 1 to 1000 characters, this has {len(body)}")
     if not 3 <= len(tags) <= 10:

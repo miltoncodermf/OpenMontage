@@ -65,6 +65,6 @@ def test_speech_and_captions_follow_the_original(tmp_path):
 
 
 def test_rednote_post():
-    ok = {"title": "一片暖水影响全球粮食", "body": "厄尔尼诺", "tags": ["厄尔尼诺", "科普", "气候"], "ai_label": True}
+    ok = {"subject": "厄尔尼诺", "title": "厄尔尼诺：一片暖水影响全球粮食", "body": "厄尔尼诺", "tags": ["厄尔尼诺", "科普", "气候"], "ai_label": True}
     assert lv.rednote_post_problems(ok) == []
-    assert len(lv.rednote_post_problems({"title": "长" * 21, "body": "", "tags": []})) == 4
+    assert len(lv.rednote_post_problems({"title": "长" * 21, "body": "", "tags": []})) == 5
