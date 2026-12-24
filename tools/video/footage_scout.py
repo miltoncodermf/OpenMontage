@@ -1,4 +1,4 @@
-"""Find real footage for narration lines in the libraries that need no key, and cut short muted clips from it.
+"""Find real footage and photos for narration lines in the libraries that need no key, and cut short muted clips.
 
 Two steps, because a description covers a whole film and says nothing about the four seconds that end up on screen (and
 agency films often have captions burned into some shots):
@@ -6,7 +6,7 @@ agency films often have captions burned into some shots):
 1. ``look``: search, refuse what is off topic, outdated or not free to use (``lib/visual_match``, ``lib/footage``), then
    lay the steady shots of the best films out on one numbered sheet per narration line.
 2. ``cut``: the agent has opened the sheet and names the shots that show the line; each becomes a muted 1080p clip with
-   its rights record. The agent fills in ``visual_check`` and the owner approves the clips on the vetting sheet.
+   its rights record. A brief with ``kind: photo`` works the same way with still pictures. The agent fills in ``visual_check`` and the owner approves the clips on the vetting sheet.
 """
 
 from __future__ import annotations
@@ -41,6 +41,7 @@ NO_KEY_SOURCES = ("nasa", "wikimedia", "archive_org", "mixkit", "openverse")
 ANALYSIS_FPS, ANALYSIS_W, ANALYSIS_H = 5, 96, 54
 MAX_ANALYSIS_SECONDS = 300
 SHOTS_PER_FILM = 12
+PHOTOS_PER_BRIEF = 12
 DOWNLOAD_SECONDS = 60
 USER_AGENT = "OpenMontage/1.0 (https://github.com/calesthio/OpenMontage)"
 _FILM_LOCKS: dict[str, threading.Lock] = {}
@@ -183,6 +184,7 @@ class FootageScout(BaseTool):
                         "must_show": {"type": "array", "description": "See lib/visual_match: lists of synonyms for visible things."},
                         "avoid": {"type": "array", "items": {"type": "string"}},
                         "era": {"type": "string", "enum": ["current", "historical", "any"]},
+                        "kind": {"type": "string", "enum": ["clip", "photo"], "default": "clip"},
                     },
                 },
             },
@@ -234,7 +236,10 @@ class FootageScout(BaseTool):
                     entry["refused"].append({"clip_id": c.clip_id, "reasons": [reason]})
                 else:
                     usable.append(c)
-            short = shortlist(usable, {"min_width": 1280, **brief}, limit=int(inputs.get("films_per_brief") or 3))
+            photo = brief.get("kind") == "photo"
+            usable = [c for c in usable if c.clip_id not in used] if photo else usable
+            short = shortlist(usable, {"min_width": 1600 if photo else 1280, **brief},
+                              limit=PHOTOS_PER_BRIEF if photo else int(inputs.get("films_per_brief") or 3))
             entry["refused"] += short["refused"]
             if short["advice"]:
                 entry["advice"] = short["advice"]
@@ -247,6 +252,8 @@ class FootageScout(BaseTool):
         def open_film(film):
             cand = film[2]["candidate"]
             try:
+                if cand.kind == "image":
+                    return [{"start": 0.0, "seconds": 0.0, "motion": 0.0, "thumb": self._photo_preview(cand)}]
                 raw = self._download(cand, out_dir / "raw", limit, preview=True)
                 info = probe(raw)
                 if info["width"] < info["height"]:
@@ -275,7 +282,8 @@ class FootageScout(BaseTool):
                 thumb, sid = shot.pop("thumb"), f"{brief['id']}-{len(entry['shots']) + 1}"
                 entry["shots"].append(sid)
                 saved[sid] = {**shot, "line": brief["line"], "era": brief["era"], "warnings": pick["warnings"], "candidate": asdict(cand)}
-                cells[brief["id"]].append((sid, thumb, f"{int(shot['start'] // 60)}:{shot['start'] % 60:04.1f}  {shot['seconds']:.0f} s"))
+                cells[brief["id"]].append((sid, thumb, f"photo, {cand.source}" if cand.kind == "image" else
+                                          f"{int(shot['start'] // 60)}:{shot['start'] % 60:04.1f}  {shot['seconds']:.0f} s"))
         (out_dir / "shots.json").write_text(json.dumps(saved, indent=1, ensure_ascii=False), encoding="utf-8")
         for entry in report:
             if cells[entry["id"]]:
@@ -294,7 +302,10 @@ class FootageScout(BaseTool):
 
         def make(pick):
             try:
-                return self._make_clip(shots[pick["shot"]], pick, policy, out_dir)
+                shot = shots[pick["shot"]]
+                if shot["candidate"]["kind"] == "image":
+                    return self._make_photo(shot, pick, policy, out_dir)
+                return self._make_clip(shot, pick, policy, out_dir)
             except Exception as exc:  # noqa: BLE001
                 return f"{pick['shot']}: {str(exc)[:200]}"
 
@@ -315,7 +326,9 @@ class FootageScout(BaseTool):
             for b in briefs:
                 for q in b["queries"]:
                     try:
-                        hits += [(b["id"], c) for c in source.search(q, SearchFilters(kind="video", per_page=20))]
+                        hits += [(b["id"], c) for c in source.search(q, SearchFilters(
+                            kind="image" if b.get("kind") == "photo" else "video", per_page=50, open_license=True,
+                            min_width=640 if b["era"] == "historical" else 1280))]
                     except Exception as exc:  # noqa: BLE001 - reported, never read as "no results"
                         errors.append(f"{source.name}: '{q}': {str(exc)[:160]}")
                         if len(errors) >= 2:
@@ -353,24 +366,72 @@ class FootageScout(BaseTool):
                         "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
                         str(out)], capture_output=True, timeout=180, check=True)
         made = probe(out)
+        return {
+            **self._record(cand, shot, pick, aid, out), "asset_type": "sourced_clip", "type": "video",
+            "source_key": _shot_key(cand.clip_id, shot), "source_start_seconds": round(start, 2), "motion": shot["motion"],
+            "duration_seconds": round(made["duration"], 2), "width": made["width"], "height": made["height"],
+            "source_width": info["width"], "has_audio": made["has_audio"],
+        }
+
+    def _photo_preview(self, cand: Any):
+        import io
+
+        import requests
+        from PIL import Image
+
+        r = requests.get((cand.thumbnail_url or cand.download_url).replace("http://", "https://", 1), timeout=30, headers={"User-Agent": USER_AGENT})
+        r.raise_for_status()
+        im = Image.open(io.BytesIO(r.content)).convert("RGB")
+        im.thumbnail((480, 270))
+        return im
+
+    def _make_photo(self, shot: dict[str, Any], pick: dict[str, Any], policy: dict[str, Any], out_dir: Path) -> dict[str, Any]:
+        """The full picture, upright, in sRGB and at most 3840 px wide, with the same rights record as a clip."""
+        import io
+
+        from PIL import Image, ImageCms, ImageOps
+
+        from tools.video.stock_sources import Candidate
+
+        cand = Candidate(**shot["candidate"])
+        raw = self._download(cand, out_dir / "raw", int(policy["max_download_mb"]) * 1024 * 1024)
+        with Image.open(raw) as opened:
+            im, profile = ImageOps.exif_transpose(opened), opened.info.get("icc_profile")
+        if profile and im.mode in ("RGB", "L", "CMYK"):
+            try:
+                im = ImageCms.profileToProfile(im, ImageCms.ImageCmsProfile(io.BytesIO(profile)), ImageCms.createProfile("sRGB"), outputMode="RGB")
+            except ImageCms.PyCMSError:
+                pass
+        im, source_width = im.convert("RGB"), im.width
+        if source_width < (640 if shot["era"] == "historical" else 1280):
+            raise ValueError(f"only {source_width} px wide")
+        im.thumbnail((3840, 3840))
+        aid = str(pick.get("asset_id") or pick["shot"].replace("-", "_"))
+        out = out_dir / f"{aid}.jpg"
+        im.save(out, quality=92)
+        return {**self._record(cand, shot, pick, aid, out), "asset_type": "sourced_image", "type": "image",
+                "source_key": cand.clip_id, "width": im.width, "height": im.height, "source_width": source_width}
+
+    def _record(self, cand: Any, shot: dict[str, Any], pick: dict[str, Any], aid: str, out: Path) -> dict[str, Any]:
         year = newest_year(str(cand.extra.get("date") or ""))
         creator = " ".join(str(cand.creator or "").split())[:50]
-        outlet = {"nasa": "NASA", "wikimedia": "Wikimedia Commons", "archive_org": "Internet Archive"}.get(cand.source, cand.source.title())
+        outlet = {"nasa": "NASA", "wikimedia": "Wikimedia Commons", "archive_org": "Internet Archive",
+                  "loc": "Library of Congress", "noaa": "NOAA"}.get(cand.source, cand.source.title())
         credit = outlet if not creator or outlet.lower() in creator.lower() else f"{creator} / {outlet}"
         notes = list(shot["warnings"])
         if hint := third_party_hint(f"{cand.source_tags} {cand.extra.get('description') or ''}"):
             notes.append(hint)
+        if cand.source == "archive_org" and "prelinger" not in cand.license.lower():
+            notes.append("the licence is the uploader's own statement; check that the uploader made this film")
         return {
-            "asset_id": aid, "id": aid, "asset_type": "sourced_clip", "type": "video", "path": str(out),
+            "asset_id": aid, "id": aid, "path": str(out),
             "provider_id": self.name, "runtime": "local", "source_type": "sourced", "source_tool": self.name,
-            "source_key": _shot_key(cand.clip_id, shot), "source_url": cand.source_url, "download_url": cand.download_url,
+            "source_url": cand.source_url, "download_url": cand.download_url,
             "title": str(cand.extra.get("title") or "")[:160], "supports_line": shot["line"],
             "rights_status": rights_class(cand.license), "license": short_license(cand.license), "license_source": cand.license,
             "attribution": f"{credit}, {year}" if year else credit, "footage_year": year,
             "retrieved_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            "source_start_seconds": round(start, 2), "motion": shot["motion"],
-            "duration_seconds": round(made["duration"], 2), "width": made["width"], "height": made["height"],
-            "source_width": info["width"], "has_audio": made["has_audio"], "sha256": sha256_of(out),
+            "sha256": sha256_of(out),
             "representational": bool(pick.get("representational")), "warnings": notes, "cost_estimate_usd": 0.0, "actual_cost_usd": 0.0,
         }
 
@@ -386,7 +447,7 @@ class FootageScout(BaseTool):
         import requests
 
         options = [cand.download_url]
-        if cand.source == "nasa":
+        if cand.source == "nasa" and cand.kind == "video":
             files = [str(u) for u in cand.extra.get("files") or [] if str(u).lower().endswith((".mp4", ".mov"))]
             sizes = ("small", "preview", "medium", "large", "orig") if preview else ("large", "orig", "medium")
             options = [urllib.parse.quote(u, safe=":/%~") for size in sizes for u in files
@@ -395,7 +456,7 @@ class FootageScout(BaseTool):
         for url in options:
             url = url.replace("http://", "https://", 1)
             name = cand.clip_id[:80] + ("_small" if preview and cand.source == "nasa" else "")
-            dest = raw_dir / f"{name}{Path(urllib.parse.urlparse(url).path).suffix or '.mp4'}"
+            dest = raw_dir / f"{name}{Path(urllib.parse.urlparse(url).path).suffix or ('.jpg' if cand.kind == 'image' else '.mp4')}"
             if dest.is_file():
                 return dest
             part, deadline, size = dest.with_name(dest.name + ".part"), time.time() + DOWNLOAD_SECONDS, 0
