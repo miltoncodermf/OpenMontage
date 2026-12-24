@@ -4,13 +4,14 @@ import { AbsoluteFill, Easing, interpolate, useCurrentFrame, useVideoConfig } fr
 import { geoEquirectangular, geoGraticule10, geoPath } from "d3-geo";
 // @ts-ignore
 import { feature } from "topojson-client";
+import { CJK } from "../../lib/language";
 import world from "world-atlas/countries-110m.json";
 import type { Bounds, MapContent, Tone } from "./types";
 
 const COUNTRIES: any[] = (feature(world as any, (world as any).objects.countries) as any).features;
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const ease = Easing.bezier(0.4, 0, 0.15, 1);
-const FONT = "Inter, 'Helvetica Neue', Arial, sans-serif";
+const FONT = `Inter, 'Helvetica Neue', Arial, ${CJK}, sans-serif`;
 
 export const TONES: Record<Exclude<Tone, "accent">, string> = { warm: "#FF5A3C", cool: "#4DB5FF", wet: "#1FC7A8", dry: "#F2A93B" };
 export const toneColour = (tone: Tone | undefined, accent: string) => (!tone || tone === "accent" ? accent : TONES[tone]);
@@ -42,7 +43,7 @@ export const WorldMap: React.FC<{ content: MapContent; accent: string }> = ({ co
     const p = interpolate(t, [v.at, v.at + (v.seconds ?? 1.4)], [0, 1], { ...clamp, easing: ease });
     cam = { x: cam.x + (px(v.lon) - cam.x) * p, y: cam.y + (py(v.lat) - cam.y) * p, z: cam.z * Math.pow(v.zoom / cam.z, p) };
   }
-  const z = cam.z * interpolate(frame, [0, durationInFrames], [1, 1.06], clamp);
+  const z = Math.max(1, cam.z * (H > W ? 0.65 : 1)) * interpolate(frame, [0, durationInFrames], [1, 1.06], clamp);
   const cx = Math.min(Math.max(cam.x, W / 2 / z), mw - W / 2 / z);
   const cy = Math.min(Math.max(cam.y, H / 2 / z), mh - H / 2 / z);
   const sx = (x: number) => W / 2 + (x - cx) * z;

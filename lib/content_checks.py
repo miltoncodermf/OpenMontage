@@ -196,7 +196,8 @@ def screen_texts(cuts: list[dict[str, Any]]) -> list[tuple[str, str]]:
             words += [f"{i['value']:.{c.get('decimals') or 0}f}{c.get('unit') or ''} {i['label']}" for i in c.get("bars") or c.get("items") or []
                       if not (template == "scale" and c.get("unit") == "%" and i["value"] == 100)]  # the whole, not a claim
         words += [x.get("label") for key in ("areas", "arrows", "countries", "points", "marks") for x in c.get(key) or []]
-        words += c.get("steps") or []
+        words += [s["text"] if isinstance(s, dict) else s for s in c.get("steps") or []]
+        words += [x["text"] for key in ("known", "unknown") for x in c.get(key) or []]
         out += [(str(cut.get("id")), str(w)) for w in words if w]
     return out
 

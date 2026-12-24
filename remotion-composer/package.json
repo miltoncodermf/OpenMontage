@@ -11,6 +11,7 @@
     "upgrade": "npx remotion upgrade"
   },
   "dependencies": {
+    "@fontsource-variable/noto-sans-sc": "^5.3.2",
     "@react-three/fiber": "^8.18.0",
     "@remotion/captions": "^4.0.484",
     "@remotion/cli": "^4.0.484",

@@ -16,7 +16,8 @@ import urllib.parse
 from pathlib import Path
 from typing import Any
 
-ONLINE_ASSET_TYPES = {"web_evidence", "sourced_image", "sourced_clip"}
+# "ai_image" is not online material, but it needs the same label, approval and render block (lib/ai_illustration.py).
+ONLINE_ASSET_TYPES = {"web_evidence", "sourced_image", "sourced_clip", "ai_image"}
 EVIDENCE_VISUAL_TYPES = {"evidence_scene", "article_card", "quote_card", "social_post", "document_page"}
 APPROVAL_STATES = ("pending", "approved", "rejected")
 LABEL_MAX_CHARS = 90
@@ -50,6 +51,8 @@ def outlet_from_url(url: str) -> str:
 
 def source_label(asset: dict[str, Any]) -> str:
     """The on-screen label, e.g. ``NOAA Climate.gov · 10 Dec 2026``. Empty only when the record names no source."""
+    if asset_type(asset) == "ai_image":
+        return "AI-made illustration, not a photo"
     if asset_type(asset) == "web_evidence":
         parts = [asset.get("outlet") or outlet_from_url(str(asset.get("source_url") or "")), _short_date(asset.get("published_at"))]
     else:

@@ -70,7 +70,7 @@ End on the receipt: the last `focus` holds the key line or result until the scen
 
 ### Motion graphics
 
-`type: "graphic_scene"` with `graphic: {template, content, source}`. Every `at` is in seconds from the start of the scene. `source` is printed on screen and required for everything but `chapter` and `roadmap`. `lib/graphic_scene.graphic_problems(graphic, duration)` must return `[]`. `tone` is `warm`, `cool`, `wet`, `dry` or `accent`. Types: `src/components/graphics/types.ts`. The bottom fifth of the frame is kept free for captions and the source line.
+`type: "graphic_scene"` with `graphic: {template, content, source}`. Every `at` is in seconds from the start of the scene. `source` is printed on screen and required for everything but `chapter` and `roadmap`. All templates also have an upright layout. `lib/graphic_scene.graphic_problems(graphic, duration)` must return `[]`. `tone` is `warm`, `cool`, `wet`, `dry` or `accent`. Types: `src/components/graphics/types.ts`. The bottom fifth of the frame is kept free for captions and the source line.
 
 | `template` | `content` |
 |---|---|
@@ -84,6 +84,8 @@ End on the receipt: the last `focus` holds the key line or result until the scen
 | `chapter` | `number`, `total`, `title` |
 | `roadmap` | `title`, `steps[]`, `current`, `at` |
 | `claim` | `claim`, `status` (`confirmed`, `likely`, `disputed`, `false`), `at`, `reason` |
+| `status_board` | News: `asOf` (date), `known[{text, at}]`, `unknown[{text, at}]`, 1 to 3 lines each |
+| `cause_chain` | Science: `title`, `steps[{text, at}]` (3 to 5), `loopAt` when the last step feeds the first |
 
 ---
 
@@ -95,6 +97,10 @@ End on the receipt: the last `focus` holds the key line or result until the scen
 | `stat_reveal` | `StatReveal` | `text` | `subtitle`, `accentColor`, `position` | Corner stat badge |
 | `hero_title` | `HeroTitle` (as overlay) | `text` | `subtitle` | Full-frame title overlay |
 | **`provider_chip`** | **`ProviderChip`** | **`providers`** (list of strings) | **`cycleSeconds`, `position`, `accentColor`, `label`** | **Rotating badge that cycles through provider names — used in AI-generated-motion scenes to show which model produced the clip** |
+
+`hook_title` (`text`) is the headline a vertical video opens with. `thumbnail` is drawn by `lib/thumbnails.py` only.
+
+Props for other versions: `language: "zh"` switches built-in words, map names and the font to Chinese; `canvas: {width, height}` sets the size; `scene_offset_seconds` on a cut starts its scene part-way in, for shorts.
 
 ---
 

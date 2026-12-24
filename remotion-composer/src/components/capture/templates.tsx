@@ -1,3 +1,4 @@
+import { CJK } from "../../lib/language";
 import React from "react";
 import { Img } from "remotion";
 import { resolveAsset } from "../../lib/resolveAsset";
@@ -12,7 +13,7 @@ import type {
  * computed, not measured, so the camera can look at any moment of the timeline.
  */
 
-export const UI = "Inter, 'Helvetica Neue', Arial, sans-serif";
+export const UI = `Inter, 'Helvetica Neue', Arial, ${CJK}, sans-serif`;
 export const MONO = "'JetBrains Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace";
 const INK = "#1C2027";
 const MUTED = "#626B7A";

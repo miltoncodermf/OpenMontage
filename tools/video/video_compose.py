@@ -214,6 +214,15 @@ class VideoCompose(BaseTool):
                     "when a pinned enterprise browser binary is required."
                 ),
             },
+            "scene_cache_dir": {
+                "type": "string",
+                "description": (
+                    "Folder that keeps rendered scenes (Explainer composition only). "
+                    "Set it to re-render only scenes that changed since the last "
+                    "render into the same folder, e.g. projects/<id>/.cache/render. "
+                    "Safe to repeat after an interrupted render."
+                ),
+            },
             "remotion_concurrency": {
                 "type": "integer",
                 "minimum": 1,
@@ -256,7 +265,7 @@ class VideoCompose(BaseTool):
         "narration_transcript_path", "playbook", "playbook_name", "scene_plan",
         "quality", "fps", "workspace_path", "public_dir", "strict",
         "strict_check", "skip_contrast", "snapshots",
-        "remotion_browser_executable", "remotion_concurrency", "master_loudness",
+        "remotion_browser_executable", "remotion_concurrency", "master_loudness", "scene_cache_dir",
     ]
     side_effects = ["writes video file to output_path"]
     user_visible_verification = [
@@ -1753,6 +1762,8 @@ class VideoCompose(BaseTool):
                 remotion_inputs["remotion_browser_executable"] = inputs["remotion_browser_executable"]
             if inputs.get("remotion_concurrency") is not None:
                 remotion_inputs["remotion_concurrency"] = inputs["remotion_concurrency"]
+            if inputs.get("scene_cache_dir") is not None:
+                remotion_inputs["scene_cache_dir"] = inputs["scene_cache_dir"]
             if inputs.get("public_dir") is not None:
                 remotion_inputs["public_dir"] = inputs["public_dir"]
             render_result = self._remotion_render(remotion_inputs)
@@ -2146,6 +2157,7 @@ class VideoCompose(BaseTool):
         props_path = output_path.parent / ".remotion_props.json"
         staged_count = 0
         profile_name = inputs.get("profile")
+        scene_cache: dict[str, Any] = {}
         try:
             staged_count = self._stage_remotion_media(props, public_dir)
             if not staged_count and cleanup_public_dir:
@@ -2214,11 +2226,29 @@ class VideoCompose(BaseTool):
                 except (TypeError, ValueError):
                     pass
 
+            if inputs.get("scene_cache_dir") and composition_id == "Explainer":
+                from lib.incremental_render import render_incremental
+
+                def option(flag: str) -> str | None:
+                    if flag in cmd:
+                        return cmd[cmd.index(flag) + 1]
+                    return next((c.split("=", 1)[1] for c in cmd if c.startswith(f"{flag}=")), None)
+
+                width, height, tabs = option("--width"), option("--height"), option("--concurrency")
+                scene_cache = render_incremental(
+                    props, output_path, inputs["scene_cache_dir"], self.run_command, public_dir=public_dir,
+                    gl=option("--gl"), browser=option("--browser-executable"), concurrency=int(tabs) if tabs else None,
+                    size=(int(width), int(height)) if width and height else None,
+                    timeout_ms=int(remotion_timeout_ms) if remotion_timeout_ms else None,
+                )
+                cmd = []
+
             # Invoke from inside the composer dir so npx can resolve the
             # local remotion binary via node_modules/.bin. Without this,
             # Windows npx cannot locate the CLI and returns "could not
             # determine executable to run".
-            self.run_command(cmd, timeout=subprocess_timeout, cwd=composer_dir)
+            if cmd:
+                self.run_command(cmd, timeout=subprocess_timeout, cwd=composer_dir)
         except subprocess.CalledProcessError as e:
             # run_command uses check=True + capture_output, so the useful
             # Remotion diagnostics live in stderr/stdout — surface the tail
@@ -2258,6 +2288,7 @@ class VideoCompose(BaseTool):
                 "output": str(output_path),
                 "profile": profile_name,
                 "staged_media_count": staged_count,
+                **({"scene_cache": scene_cache} if scene_cache else {}),
             },
             artifacts=[str(output_path)],
         )

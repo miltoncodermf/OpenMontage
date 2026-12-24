@@ -1,0 +1,24 @@
+# Checked by lib/video_modes.py. script.metadata.mode chooses one; without it a video is a plain tutorial and nothing here applies.
+# `parts` are the roles of script sections, in this order (script.metadata.roles: {section id: role}); other sections may stand between.
+
+news:          # something happened: say it at once, show the proof, be plain about what is not known
+  seconds: [60, 180]
+  words_per_minute: [145, 175]
+  parts: [what_happened, why_it_matters, proof, not_known, what_next]
+  first_part_within_seconds: 10
+  typical_shot_seconds: [2, 5]
+  needs_graphic: [status_board]
+  key_facts:
+    max_age_days: 7              # published_at of facts marked key_claim
+    recheck_within_hours: 24     # retrieved_at of every fact, counted back from publishing
+    independent_outlets: 2
+
+science:       # how something works: one question, one mechanism, evidence, limits
+  seconds: [240, 540]
+  words_per_minute: [130, 160]
+  parts: [question, mechanism, evidence, limits, takeaway]
+  first_part_within_seconds: 15
+  typical_shot_seconds: [3, 8]
+  needs_graphic: [cause_chain, ocean_section, globe, line_chart]    # at least one
+  key_facts:
+    primary_share: 0.5           # facts with source_type: primary (paper, agency, dataset, the lab itself)

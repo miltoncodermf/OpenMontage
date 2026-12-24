@@ -12,6 +12,7 @@ import marble from "./earth/earth-blue-marble.jpg";
 // @ts-ignore
 import topology from "./earth/earth-topology.png";
 import { clamp, Flow, FONT, glide, makeCamera, Pill, project, ramp, rnd, useTextures } from "./three3d";
+import { useWords } from "../../lib/language";
 import type { GlobeContent } from "./types";
 import { toneColour } from "./WorldMap";
 
@@ -56,6 +57,7 @@ export const Globe: React.FC<{ content: GlobeContent; accent: string }> = ({ con
     cam = { lon: cam.lon + turn * p, lat: cam.lat + (v.lat - cam.lat) * p, zoom: cam.zoom * Math.pow(v.zoom / cam.zoom, p) };
   }
   const drift = interpolate(frame, [0, durationInFrames], [-5, 5]);
+  const words = useWords();
   const camera = makeCamera(35, W / H, at3(cam.lon + drift, cam.lat, 3.7 / cam.zoom), new THREE.Vector3());
 
   const land = useMemo(() => {
@@ -174,7 +176,7 @@ export const Globe: React.FC<{ content: GlobeContent; accent: string }> = ({ con
       const s = project(at3(lon, lat, 1.02), camera, W, H);
       const ocean = /OCEAN|ATLANTIC/.test(name);
       labels.unshift(
-        <div key={name} style={{ position: "absolute", left: s.x, top: s.y, transform: "translate(-50%, -50%)", opacity: interpolate(f, [0.35, 0.55], [0, ocean ? 0.75 : 1], clamp), whiteSpace: "nowrap", color: ocean ? "#BFE0FF" : "#FFFFFF", fontFamily: FONT, fontWeight: 800, fontStyle: ocean ? "italic" : "normal", fontSize: (ocean ? 30 : 36) * u, letterSpacing: "0.12em", textShadow: "0 0 10px rgba(0,0,0,0.95), 0 2px 4px rgba(0,0,0,0.9)" }}>{name}</div>,
+        <div key={name} style={{ position: "absolute", left: s.x, top: s.y, transform: "translate(-50%, -50%)", opacity: interpolate(f, [0.35, 0.55], [0, ocean ? 0.75 : 1], clamp), whiteSpace: "nowrap", color: ocean ? "#BFE0FF" : "#FFFFFF", fontFamily: FONT, fontWeight: 800, fontStyle: ocean ? "italic" : "normal", fontSize: (ocean ? 30 : 36) * u, letterSpacing: "0.12em", textShadow: "0 0 10px rgba(0,0,0,0.95), 0 2px 4px rgba(0,0,0,0.9)" }}>{words(name)}</div>,
       );
     }
   }

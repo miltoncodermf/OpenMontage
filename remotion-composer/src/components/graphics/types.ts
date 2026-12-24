@@ -75,7 +75,18 @@ export interface RoadmapContent { title?: string; steps: string[]; current: numb
 export type ClaimStatus = "confirmed" | "likely" | "disputed" | "false";
 export interface ClaimContent { claim: string; status: ClaimStatus; at: number; reason?: string }
 
-export type GraphicSpec = { source?: string } & (
+/** News: what is confirmed and what is not, at a stated date. */
+export interface StatusBoardContent { asOf: string; known: { text: string; at: number }[]; unknown: { text: string; at: number }[] }
+/** Science: each step causes the next. `loopAt`: the last one feeds the first again. */
+export interface CauseChainContent { title?: string; steps: { text: string; at: number }[]; loopAt?: number }
+
+export type GraphicSpec = {
+  source?: string;
+  /** Set by lib/thumbnails.py only: the video itself shows the source. */
+  thumbnail?: boolean;
+} & (
+  | { template: "status_board"; content: StatusBoardContent }
+  | { template: "cause_chain"; content: CauseChainContent }
   | { template: "map"; content: MapContent }
   | { template: "globe"; content: GlobeContent }
   | { template: "ocean_section"; content: OceanSectionContent }
