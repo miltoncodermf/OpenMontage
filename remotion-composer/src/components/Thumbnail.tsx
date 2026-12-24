@@ -70,7 +70,11 @@ const OneScene: React.FC<ThumbnailText & { fontFamily?: string }> = ({ layout, t
   const size = Math.min(layout === "figure" ? 118 * u : 215 * u, column / (longest * 1.08), (column * lines * 0.86) / Math.max(1, emWidth(plain) * 1.02));
   const number = figure ? Math.min(430 * u, column / (emWidth(figure) * 1.08)) : 0;
   const font = { fontFamily, fontWeight: 800, lineHeight: 1.04, letterSpacing: chinese ? 0 : "-0.02em", textShadow: `0 ${5 * u}px ${26 * u}px rgba(0,0,0,0.65)` } as const;
-  const words = text.split("*").map((part, i) => <span key={i} style={{ color: i % 2 ? YELLOW : "#FFFFFF" }}>{part}</span>);
+  // Under a big number the starred words, normally the subject, get a line of their own that is as loud as the number.
+  const loud = (part: string) => Math.min(330 * u, column / (emWidth(part) * 1.06));
+  const words = text.split("*").map((part, i) => (
+    <span key={i} style={{ color: i % 2 ? YELLOW : "#FFFFFF", ...(i % 2 && layout === "figure" ? { display: "block", fontSize: loud(part), lineHeight: 1, whiteSpace: "nowrap" } : {}) }}>{part}</span>
+  ));
   const shade = tall || layout === "versus" ? "to bottom" : side === "left" ? "to right" : "to left";
 
   return (
