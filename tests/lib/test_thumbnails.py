@@ -16,7 +16,7 @@ def _props():
 
 GOOD = {"subject": "El Niño",
         "thumbnails": [{"id": "a", "cut": "g", "layout": "headline", "text": "*El Niño* moved the rain"},
-                       {"id": "b", "cut": "g", "layout": "figure", "figure": "107,000", "text": "hit by El Niño"},
+                       {"id": "b", "cut": "g", "layout": "figure", "figure": "107,000", "text": "hit by *El Niño*"},
                        {"id": "c", "cut": "v", "layout": "versus", "text": "El Niño", "sides": ["Dry", "Flooded"], "note": "NASA, 2016"}],
         "titles": [{"id": "t1", "text": "Where El Niño sent the rain"}, {"id": "t2", "text": "El Niño took a quarter of the rice"}, {"id": "t3", "text": "Why El Niño moved the rain"}]}
 
@@ -33,6 +33,7 @@ def test_good_package_passes():
     ("titles", 0, {"text": "x" * 90}, "at most 70"),
     ("titles", 0, {"text": "Why El Niño moved the rain"}, "the same"),
     ("titles", 0, {"text": "Where the rain went"}, "does not name the subject"),
+    ("thumbnails", 1, {"text": "hit by El Niño"}, "between stars"),
     ("thumbnails", 0, {"text": "Warm water moved"}, "does not name the subject"),
     ("titles", 0, {"text": "You won't believe this!!!"}, "clickbait"),
 ])

@@ -10,7 +10,7 @@ video does not contain. The agent writes the options; ``package_problems`` refus
 
 Every thumbnail and every title names the subject: a viewer who sees only one of them must know what the video is about.
 
-Layouts: ``headline`` (``text``), ``figure`` (``figure`` and ``text``), ``versus`` (``sides`` and optional ``text``), and ``split``:
+Layouts: ``headline`` (``text``), ``figure`` (``figure`` and ``text``; put the subject between stars, it is drawn as large as the number), ``versus`` (``sides`` and optional ``text``), and ``split``:
 two real pictures side by side, ``text`` (the subject alone) across them and one word on each (``sides``). It takes
 ``"cuts": [left, right]`` instead of ``cut``, and optionally ``"at": [s, s]`` and ``"x": [0..1, 0..1]`` for the part to keep in view.
 """
@@ -106,6 +106,8 @@ def package_problems(props: dict[str, Any], package: dict[str, Any]) -> list[str
             problems.append(f"{t['id']}: the picture is of another place or time, say so in `note`")
         if t.get("layout") == "split" and (len(_scenes(t)) != 2 or not all(c.get("source") for c in shown) or not t.get("text")):
             problems.append(f"{t['id']}: split needs `text` and `cuts` with two scenes of footage or photos")
+        if t.get("layout") == "figure" and subject and not any(names_subject(part, subject) for part in str(t.get("text") or "").split("*")[1::2]):
+            problems.append(f"{t['id']}: put the subject between stars, or it is too small beside the number")
         if not needs or not t.get(needs):
             problems.append(f"{t['id']}: layout {t.get('layout')!r} needs {needs or 'to be headline, figure or versus'}")
         if (len(_HAN.findall(words)) > 14) if _HAN.search(words) else (len(words.split()) > 7):
