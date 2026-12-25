@@ -40,6 +40,9 @@ scenes have an upright layout (all 35 El Niño scenes were checked). A label who
 
 ## 5. RedNote version, all Chinese
 
+The RedNote version is as long as the main video by default: every sentence and scene, on an upright canvas (`shorts.vertical` without
+`cut_down`), with the end card. A short Chinese version is made only when the owner asks for one.
+
 `lib/localized_version.py` turns an English piece into a Mandarin one without touching the scenes:
 `strings_to_translate` lists every text the viewer reads, the agent translates them and the narration, and
 `translation_problems` refuses what is left in English, changed numbers and dates, long captions, and a translated quote that

@@ -101,3 +101,12 @@ def test_replace_sound_keeps_the_picture(tmp_path):
         return subprocess.run(["ffmpeg", "-v", "error", "-i", str(f), "-map", "0:v", "-c", "copy", "-f", "md5", "-"], capture_output=True, text=True).stdout
 
     assert picture(out) == picture(tmp_path / "v.mp4")
+
+
+def test_effects_follow_a_scene_that_was_stretched_for_another_voice():
+    props = _props()
+    props["cuts"][1].update(out_seconds=11, scene_clock=[[0, 0], [8, 4]])  # played at half speed
+    props["cuts"][2].update(in_seconds=11, out_seconds=14)
+    slow = [e["at"] for e in sd.plan_effects(props) if e["why"].startswith("bar")]
+    normal = [e["at"] for e in sd.plan_effects(_props()) if e["why"].startswith("bar")]
+    assert slow and slow == pytest.approx([3 + 2 * (t - 3) for t in normal])

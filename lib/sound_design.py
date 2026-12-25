@@ -32,7 +32,7 @@ WHOOSH_GAP = 15.0              # not every cut gets a sound
 MAX_PER_MINUTE = 16
 # No playful sound while the video speaks of people being hurt.
 GRAVE = re.compile(r"\b(kill\w*|dead|deaths?|died|dying|victims?|injur\w+|wounded|casualt\w+|affected|emergency|famine|suicide|murder\w*|war)\b"
-                   r"|死亡|遇难|丧生|受灾|受伤|紧急状态|灾民|战争", re.I)
+                   r"|死亡|遇难|丧生|受灾|受影响|受伤|紧急状态|灾民|战争", re.I)
 
 
 @lru_cache(maxsize=1)
@@ -103,6 +103,18 @@ def _whoosh(cut: dict[str, Any]) -> tuple[float, str]:
     return 0.0, "whoosh-medium-soft"
 
 
+def _shown(cut: dict[str, Any], at: float) -> float:
+    """When a moment of the scene is on screen, in seconds after the cut starts. In a translated version the scene follows
+    another voice and runs faster or slower (``scene_clock``); in a short it may start part-way in."""
+    clock = cut.get("scene_clock")
+    if not clock:
+        return at - float(cut.get("scene_offset_seconds") or 0)
+    for (t0, s0), (t1, s1) in zip(clock, clock[1:]):
+        if s0 <= at <= s1:
+            return t0 + (at - s0) * (t1 - t0) / max(s1 - s0, 1e-6)
+    return at - clock[0][1] if at < clock[0][1] else clock[-1][0] + at - clock[-1][1]
+
+
 def plan_effects(props: dict[str, Any], quiet: tuple[str, ...] = ()) -> list[dict[str, Any]]:
     """Effects in time order. ``quiet`` names cut ids that get none; scenes about people being hurt get none anyway.
 
@@ -119,9 +131,9 @@ def plan_effects(props: dict[str, Any], quiet: tuple[str, ...] = ()) -> list[dic
     for cut in cuts:
         if cut["id"] in silent:
             continue
-        start, end, previous, repeats = cut["in_seconds"] - float(cut.get("scene_offset_seconds") or 0), cut["out_seconds"], None, 0
+        start, end, previous, repeats = cut["in_seconds"], cut["out_seconds"], None, 0
         for at, sound, gain, why in _scene_sounds(cut):
-            t = start + at
+            t = start + _shown(cut, at)
             if not cut["in_seconds"] <= t < end - 0.1 or (previous is None and t - last < GROUP_GAP) or (previous is not None and t - last < 0.3):
                 continue
             repeats = repeats + 1 if sound == previous else 0
@@ -130,7 +142,7 @@ def plan_effects(props: dict[str, Any], quiet: tuple[str, ...] = ()) -> list[dic
     taken, last = [e["at"] for e in plan], -WHOOSH_GAP
     for cut in cuts[1:]:
         at, sound = _whoosh(cut)
-        t = cut["in_seconds"] + at
+        t = cut["in_seconds"] + _shown(cut, at)
         if cut["id"] in silent or cut.get("scene_offset_seconds") or t - last < WHOOSH_GAP or any(abs(t - x) < 0.7 for x in taken):
             continue
         put(cut, t, sound, 0, "scene changes")
