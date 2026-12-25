@@ -53,7 +53,7 @@ export const OceanSection: React.FC<{ content: OceanSectionContent; accent: stri
   // Upright: always the whole ocean with both countries, never half of it. What is drawn is larger and deeper to use the height.
   const tall = H > W;
   const big = tall ? 1.45 : 1;
-  const floor = tall ? 9 : DEEP;
+  const floor = tall ? 1.7 : DEEP;
 
   const follow = <T extends { at: number; seconds?: number }>(steps: T[], keys: (keyof T)[]) => {
     const s = [...steps].sort((a, b) => a.at - b.at);
