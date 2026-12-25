@@ -68,6 +68,18 @@ def test_scenes_follow_the_voice(tmp_path):
     assert "".join(w["word"] for w in zh["captions"]) == "降雨减少了25%60多人离开"
 
 
+def test_overlapping_sentence_times_still_give_a_rising_clock(tmp_path):
+    props = _props()
+    props["captions"] = [{**w, "startMs": w["startMs"] + (300 if w["startMs"] else 0)} for w in props["captions"]]
+    words = [{"word": "No.", "startMs": 2400, "endMs": 2500}]
+    at = next(i for i, w in enumerate(props["captions"]) if str(w["word"]).endswith(".")) + 1
+    props["captions"][at:at] = words
+    out = lv.follow_voice(props, [(0.15, 3.0), (3.5, 4.0), (4.5, 7.0)], 8.0)
+    for cut in out["cuts"]:
+        clock = cut["scene_clock"]
+        assert all(b[0] > a[0] and b[1] >= a[1] for a, b in zip(clock, clock[1:]))
+
+
 def test_captions_sit_on_the_recognised_words():
     heard = [("降雨", 0.5, 1.0), ("剪", 1.0, 1.2), ("少了", 1.2, 1.6), ("25%", 2.4, 3.0)]
     words = lv._caption_words(LINES[0], 10.0, 13.2, heard)
@@ -104,3 +116,11 @@ def test_rednote_post():
     ok = {"subject": "厄尔尼诺", "title": "厄尔尼诺：一片暖水影响全球粮食", "body": "厄尔尼诺", "tags": ["厄尔尼诺", "科普", "气候"], "ai_label": True}
     assert lv.rednote_post_problems(ok) == []
     assert len(lv.rednote_post_problems({"title": "长" * 21, "body": "", "tags": []})) == 5
+
+
+def test_numbers_are_said_the_way_a_narrator_says_them():
+    said = lv.numbers_in_words("1950年以来，9月到11月高出2.7度，12月13日，60多人，200多万公顷，10万人，205米")
+    assert said == "一九五零年以来，九月到十一月高出二点七度，十二月十三日，六十多人，两百多万公顷，十万人，两百零五米"
+    with pytest.raises(ValueError, match="万"):
+        lv.numbers_in_words("107000人")
+    assert 2e6 in lv.chinese_numbers("200多万公顷稻田")

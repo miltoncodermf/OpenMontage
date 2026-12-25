@@ -1,5 +1,7 @@
 """A second-language version of a finished video: every word on screen, the captions and the narration.
 
+Full length unless the owner asks for less: start from the props of the main video, not from the short.
+
 1. ``strings_to_translate`` lists each distinct text the viewer can read and ``shorts.sentences`` the narration.
 2. The agent translates them (no extra AI service). ``|`` in a narration sentence marks where a caption page ends.
 3. ``translation_problems`` finds what was missed, numbers that changed and captions that are too long.
@@ -66,12 +68,35 @@ _CN = {c: i for i, c in enumerate("零一二三四五六七八九十")} | {"两"
 
 
 def chinese_numbers(text: str) -> set[float]:
-    found = {float(d.replace(",", "")) * _SCALE[s] * (_SCALE[t] if s else 1) for d, s, t in re.findall(r"(\d[\d,]*(?:\.\d+)?)\s*(百|千|万|亿|)(万|亿|)", text)}
+    found = {float(d.replace(",", "")) * _SCALE[s] * (_SCALE[t] if s else 1) for d, s, t in re.findall(r"(\d[\d,]*(?:\.\d+)?)\s*多?(百|千|万|亿|)(万|亿|)", text)}
     for low, high in re.findall(r"([二三四五六七八九十])分之([一二两三四五六七八九])", text):
         found |= {_CN[high] / _CN[low], 100 * _CN[high] / _CN[low]}
     found |= {_CN[n] * _SCALE[a] * _SCALE[b] for n, a, b in re.findall(r"([一二两三四五六七八九])(百|千|万|亿)(万|亿|)", text)}
     found |= {_CN[n] for n in re.findall(r"[十半]", text) if n in _CN}
     return found
+
+
+def numbers_in_words(text: str) -> str:
+    """The narration as it is said: a voice may read 1950年 as a quantity. Years digit by digit, the rest as numbers below 10,000."""
+    digits = "零一二三四五六七八九"
+
+    def number(n: int) -> str:
+        out, gap = "", False
+        for unit, name in ((1000, "千"), (100, "百"), (10, "十"), (1, "")):
+            d = n // unit % 10
+            if d:
+                out += ("零" if gap and out else "") + (digits[d] if name in ("", "十") or d != 2 else "两") + name
+            gap = not d
+        return re.sub("^一十", "十", out) or "零"
+
+    def say(m: re.Match[str]) -> str:
+        whole, _, part = m[0].replace(",", "").partition(".")
+        if len(whole) > 4:
+            raise ValueError(f"write {m[0]} with 万 or 亿")
+        return number(int(whole)) + ("点" + "".join(digits[int(c)] for c in part) if part else "")
+
+    text = re.sub(r"(?<!\d)(?:1[5-9]|20)\d\d(?=年)", lambda m: "".join(digits[int(c)] for c in m[0]), text)
+    return re.sub(r"\d[\d,]*(?:\.\d+)?", say, text)
 
 
 def _numbers_kept(original: str, translated: str) -> list[str]:
@@ -292,7 +317,11 @@ def follow_voice(props: dict[str, Any], spans: list[tuple[float, float]], second
     own moments to show, so labels and movements still come on their words."""
     out, lines = copy.deepcopy(props), sentences(props["captions"])
     total = max(c["out_seconds"] for c in props["cuts"])
-    points = [(0.0, 0.0), *((line["start"], span[0]) for line, span in list(zip(lines, spans))[1:]), (total, seconds)]
+    points = [(0.0, 0.0)]
+    for line, span in list(zip(lines, spans))[1:]:  # a recogniser can give a very short sentence a start after the next one's
+        if line["start"] > points[-1][0] + 0.05:
+            points.append((line["start"], span[0]))
+    points.append((total, seconds))
     for cut, old in zip(out["cuts"], props["cuts"]):
         a, b, skipped = old["in_seconds"], old["out_seconds"], float(old.get("scene_offset_seconds") or 0)
         cut["in_seconds"], cut["out_seconds"] = round(_warp(points, a), 3), round(_warp(points, b), 3)
