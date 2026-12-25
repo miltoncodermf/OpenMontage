@@ -13,3 +13,11 @@
 - `end_card_problems` finds a source or clip that was added after the card was made. The list with links belongs in the description (`lib/youtube_package.py`).
 
 The card is silent. Music that was cut to the length of the video has to be made 4 to 8 seconds longer.
+
+## Adding it to a video that is already rendered
+
+Render only the card and join it, without rendering or encoding the video again:
+
+1. Encode the card with the settings of the finished file (pixel format, colour range, CRF, time base) until `ffprobe -show_data_hash md5
+   -show_entries stream=extradata_hash` gives the same value for both. Then ffmpeg's `concat` with `-c:v copy` joins them safely.
+2. Make the sound again with `sound_design.mix` over the longer video, with the same effects. The music rises by itself under the card.
