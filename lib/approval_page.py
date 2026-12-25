@@ -54,11 +54,12 @@ def vetting_section(asset_manifest: dict[str, Any], out_dir: Path | str, project
 
 
 def pick_section(title: str, options: list[dict[str, Any]], out_dir: Path | str) -> dict[str, Any]:
-    """Pick-one cards. An option is ``{"id", "text"}`` and/or ``{"id", "path"}`` of a picture."""
+    """Pick-one cards. An option is ``{"id", "text"}`` and/or ``{"id", "path"}`` of a picture, with optional ``label``, ``notes``, ``warnings`` and source ``url``."""
     out, items = Path(out_dir), []
     out.mkdir(parents=True, exist_ok=True)
     for o in options:
-        item = {"id": o["id"], "text": o.get("text"), "label": o.get("label"), "warnings": o.get("warnings") or []}
+        item = {"id": o["id"], "text": o.get("text"), "label": o.get("label"), "warnings": o.get("warnings") or [],
+                "notes": o.get("notes") or [], "url": o.get("url")}
         if o.get("path"):
             still = _thumbnail(Path(o["path"]), "image")
             if still is None:

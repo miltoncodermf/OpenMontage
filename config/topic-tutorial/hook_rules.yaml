@@ -1,0 +1,39 @@
+# Rules for the opening line of a video. Checked and scored by lib/hooks.py.
+
+seconds: 5                 # the subject and the main claim are both said within this time
+max_seconds: 8             # the whole opening
+recent_videos: 4           # a hook type used in one of these loses points
+
+# Speaking pace, used to estimate when a word is said.
+pace:
+  en: 2.5                  # words a second (150 a minute)
+  zh: 3.9                  # characters a second (233 a minute, the documentary narrator)
+
+# Points add up to 100. Time points fall evenly from `best` seconds to the limit above.
+points:
+  point: {max: 35, best: 2.5, floor: 15}
+  subject: {max: 25, best: 1.0, floor: 10}
+  sourced: {max: 25}
+  concrete: {max: 15}
+
+# Nothing is said yet, so the first seconds are lost.
+warm_up:
+  - \b(?:in this video|welcome (?:back )?to|hi (?:guys|everyone)|hello (?:everyone|and)|today (?:we|i)(?:'re|'ll| are| will| am)|let's (?:talk|dive|take a look)|have you ever|did you know|imagine (?:a|if|that))\b
+  - 大家好|欢迎来到|今天(?:我们|我)?(?:来|要|就)|这(?:期|个|条)视频|你(?:有没有想过|知道吗)|想象一下
+
+# Withholds the point or oversells it.
+clickbait:
+  - \b(?:you won't believe|won't believe|shock(?:ing|ed)|mind[- ]?blow\w*|insane|jaw[- ]dropping|nobody (?:is talking|tells you|knows)|no one (?:is talking|tells you)|they don't want you|the truth about|secret(?:ly)?|changes everything|what happen(?:s|ed) next|wait (?:for it|until|till)|stay (?:tuned|until|to the end)|this one (?:thing|trick)|you need to (?:see|know)|terrifying)\b
+  - 震惊|惊呆|吓人|竟然|居然|你绝对(?:想不到|不知道)|万万没想到|没人告诉你|真相(?:是|竟)|秘密|不看后悔|必看|看到最后|接下来发生|颠覆(?:你的)?认知|太可怕|恐怖
+
+# A superlative must be in the source, not only in the script.
+superlatives:
+  - {said: '\bstrongest\b|最强', source: '\bstrongest\b|最强'}
+  - {said: '\brecord(?:-breaking)?\b(?!s)|创(?:下)?(?:历史)?(?:新高|纪录|记录)|破纪录', source: '\brecord\b(?!s)|strongest|highest|纪录|最'}
+  - {said: '\b(?:biggest|largest|greatest)\b|最大', source: '\b(?:biggest|largest|greatest)\b|最大'}
+  - {said: '\b(?:worst|deadliest)\b|最(?:严重|糟|致命)', source: '\b(?:worst|deadliest)\b|最(?:严重|糟|致命)'}
+  - {said: '\b(?:highest|hottest|warmest)\b|最(?:高|热|暖)', source: '\b(?:highest|hottest|warmest)\b|最(?:高|热|暖)'}
+  - {said: '\b(?:fastest|quickest)\b|最快', source: '\b(?:fastest|quickest)\b|最快'}
+  - {said: '\bfirst (?:time|ever)\b|首次|第一次|史上第一', source: '\bfirst\b|首次|第一'}
+  - {said: '\bnever\b|从未|从来没', source: '\b(?:never|first)\b|从未|首次'}
+  - {said: '\bonly\b|唯一', source: '\bonly\b|唯一'}
