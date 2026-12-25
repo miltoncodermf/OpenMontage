@@ -23,7 +23,7 @@ MAX_PAGE_WIDTH = 12.5  # caption page width in Chinese characters at the vertica
 LEAD_IN = 0.15
 MIN_PACE, MAX_PACE = 1.6, 5.2  # syllables a second, pauses inside the sentence included
 # Values under these keys are never words for the viewer.
-_NOT_WORDS = {"id", "type", "source_path", "image", "src", "path", "url", "template", "kind", "tone", "status", "target", "within", "animation",
+_NOT_WORDS = {"by", "id", "type", "source_path", "image", "src", "path", "url", "template", "kind", "tone", "status", "target", "within", "animation",
               "language", "lang", "icon", "backgroundImage", "backgroundVideo", "presenterVideo", "color", "accentColor", "backgroundColor", "sky"}
 _LATIN_OK = re.compile(r"https?://\S+|[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+|(?<![A-Za-z])(?:NASA|NOAA|IFFO|WMO|JPL|GSFC|CC BY(?:-SA)?|CC0|CC|AI|GDP|CO2|USB|API)(?![A-Za-z])", re.I)
 

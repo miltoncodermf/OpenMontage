@@ -6,6 +6,7 @@ import "@fontsource-variable/noto-sans-sc";
 const ZH: Record<string, string> = {
   "Source: ": "来源：", Confirmed: "属实", Likely: "很可能", Disputed: "有争议", "Not true": "不对",
   "What we know": "已知", "Not known yet": "尚不清楚", "As of ": "截至 ",
+  Sources: "资料来源", "Pictures and clips": "图片与影像",
   "NORTH AMERICA": "北美洲", "SOUTH AMERICA": "南美洲", ASIA: "亚洲", AUSTRALIA: "澳大利亚", AFRICA: "非洲", EUROPE: "欧洲",
   "PACIFIC OCEAN": "太平洋", ATLANTIC: "大西洋", "INDIAN OCEAN": "印度洋",
 };

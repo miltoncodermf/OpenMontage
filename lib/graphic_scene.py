@@ -10,7 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-TEMPLATES = ("map", "globe", "ocean_section", "line_chart", "bar_chart", "big_number", "scale", "chapter", "roadmap", "claim", "status_board", "cause_chain")
+TEMPLATES = ("map", "globe", "ocean_section", "line_chart", "bar_chart", "big_number", "scale", "chapter", "roadmap", "claim", "status_board", "cause_chain", "credits")
 NEEDS_SOURCE = {"status_board", "cause_chain", "map", "globe", "ocean_section", "line_chart", "bar_chart", "big_number", "scale", "claim"}
 SECTION_MARKS = ("warm", "winds", "rise", "cloud", "rain", "cold", "fish", "dry_west", "wet_east")
 CLAIM_STATUS = ("confirmed", "likely", "disputed", "false")
@@ -70,6 +70,9 @@ def events(graphic: dict[str, Any]) -> list[tuple[float, float]]:
         return [(x["at"], x["at"] + 0.4) for key in ("known", "unknown") for x in c[key]]
     if t == "cause_chain":
         return [(s["at"], s["at"] + 0.4) for s in c["steps"]] + ([(c["loopAt"], c["loopAt"] + 1.0)] if c.get("loopAt") is not None else [])
+    if t == "credits":  # rows follow each other on their own
+        n = sum(len(s["rows"]) for s in c["sections"])
+        return [(0.0, 0.6 + 0.09 * n)]
     return [(c["at"], c["at"] + 0.4)]
 
 
@@ -190,6 +193,13 @@ def _content_problems(template: str, c: dict[str, Any]) -> list[str]:
             problems.append("steps: 2 to 6, and current must be one of them")
         for s in c["steps"]:
             fits("step", s, 26)
+    elif template == "credits":
+        if not c["sections"] or any(s["kind"] not in ("sources", "media") or not s["rows"] for s in c["sections"]):
+            problems.append("sections: sources and media, each with rows; build them with lib/end_card.py")
+        for s in c["sections"]:
+            for r in s["rows"]:
+                fits("name", r["name"], 70)
+        fits("note", c.get("note") or "", 70)
     elif template == "claim":
         fits("claim", c["claim"], 120)
         fits("reason", c.get("reason") or "", 110)

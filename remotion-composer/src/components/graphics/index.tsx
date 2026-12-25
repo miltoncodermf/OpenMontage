@@ -3,6 +3,7 @@ import { AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoCon
 import { CJK, emWidth, useWords } from "../../lib/language";
 import { SourceLabel } from "../evidence";
 import type { BarChartContent, BigNumberContent, CauseChainContent, ChapterContent, ClaimContent, ClaimStatus, GraphicSpec, LineChartContent, RoadmapContent, ScaleContent, StatusBoardContent } from "./types";
+import { Credits } from "./Credits";
 import { Globe } from "./Globe";
 import { OceanSection } from "./OceanSection";
 import { toneColour, WorldMap } from "./WorldMap";
@@ -369,6 +370,7 @@ export const GraphicScene: React.FC<{ graphic: GraphicSpec; accentColor: string;
     : g.template === "roadmap" ? <Roadmap content={g.content} {...skin} />
     : g.template === "status_board" ? <StatusBoard content={g.content} {...skin} />
     : g.template === "cause_chain" ? <CauseChain content={g.content} {...skin} />
+    : g.template === "credits" ? <Credits content={g.content} {...skin} />
     : <Claim content={g.content} {...skin} />;
   return (
     <AbsoluteFill>
