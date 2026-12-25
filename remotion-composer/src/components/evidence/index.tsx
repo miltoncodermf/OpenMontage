@@ -56,8 +56,8 @@ export const SourceLabel: React.FC<{ text: string }> = ({ text }) => {
   return (
     <div
       style={{
-        // In a vertical video the platform's own buttons and caption cover the bottom.
-        position: "absolute", left: 40 * u, bottom: (height > width ? 330 : 36) * u, maxWidth: height > width ? "82%" : "70%", zIndex: 30,
+        // Low in the frame, but above the strip that a phone player and the platform's own title cover.
+        position: "absolute", left: 40 * u, bottom: (height > width ? 180 : 36) * u, maxWidth: height > width ? "82%" : "70%", zIndex: 30,
         padding: `${10 * u}px ${20 * u}px`, borderRadius: 8 * u, background: "rgba(16,18,23,0.86)", color: "#FFFFFF",
         fontFamily: BODY, fontSize: 28 * u, fontWeight: 600, lineHeight: 1.25,
       }}
@@ -184,7 +184,7 @@ const ArticleCard: React.FC<SceneProps> = ({ spec, accentColor, headingFont }) =
   const { width: W, height: H } = useVideoConfig();
   return (
     <Field accent={accentColor}>
-      <div style={{ position: "absolute", inset: W < H ? `${230 * u}px ${60 * u}px ${640 * u}px` : `${90 * u}px ${90 * u}px ${130 * u}px`, display: "flex", flexDirection: W < H ? "column-reverse" : "row", background: PAPER, borderRadius: 18 * u, overflow: "hidden", transform, boxShadow: `0 ${20 * u}px ${60 * u}px rgba(20,24,32,0.2)` }}>
+      <div style={{ position: "absolute", inset: W < H ? `${230 * u}px ${60 * u}px ${460 * u}px` : `${90 * u}px ${90 * u}px ${130 * u}px`, display: "flex", flexDirection: W < H ? "column-reverse" : "row", background: PAPER, borderRadius: 18 * u, overflow: "hidden", transform, boxShadow: `0 ${20 * u}px ${60 * u}px rgba(20,24,32,0.2)` }}>
         <div style={{ flex: spec.image ? "0 0 58%" : 1, minWidth: 0, padding: `${64 * u}px ${60 * u}px`, boxSizing: "border-box", display: "flex", flexDirection: "column", justifyContent: "center", gap: 28 * u }}>
           <div style={{ fontFamily: BODY, fontSize: 34 * u, fontWeight: 700, color: INK, borderBottom: `${5 * u}px solid ${accentColor}`, paddingBottom: 14 * u, alignSelf: "flex-start" }}>{spec.outlet}</div>
           <div style={{ fontFamily: headingFont || BODY, fontSize: fitSize(headline, [[45, 92], [80, 76], [120, 62]], 50) * u, fontWeight: 800, lineHeight: 1.12, color: INK, overflowWrap: "anywhere" }}>
@@ -212,7 +212,7 @@ const QuoteCard: React.FC<SceneProps> = ({ spec, accentColor, headingFont }) => 
   const tall = height > width;
   return (
     <Field accent={accentColor}>
-      <AbsoluteFill style={{ padding: tall ? `${200 * u}px ${70 * u}px ${640 * u}px` : `${100 * u}px ${150 * u}px ${170 * u}px`, justifyContent: "center", transform }}>
+      <AbsoluteFill style={{ padding: tall ? `${200 * u}px ${70 * u}px ${460 * u}px` : `${100 * u}px ${150 * u}px ${170 * u}px`, justifyContent: "center", transform }}>
         <div style={{ borderLeft: `${14 * u}px solid ${accentColor}`, paddingLeft: 56 * u }}>
           <div style={{ fontFamily: headingFont || BODY, fontSize: fitSize(quote, [[70, 104], [130, 82], [210, 66]], 52) * u, fontWeight: 700, lineHeight: 1.2, color: INK }}>
             <RevealText text={`“${quote}”`} from={0} seconds={revealSeconds} />
@@ -235,7 +235,7 @@ const SocialPost: React.FC<SceneProps> = ({ spec, accentColor }) => {
   const tall = height > width;
   return (
     <Field accent={accentColor}>
-      <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", paddingBottom: (tall ? 420 : 60) * u }}>
+      <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", paddingBottom: (tall ? 340 : 60) * u }}>
         <div style={{ width: (tall ? 980 : 1240) * u, padding: 64 * u, boxSizing: "border-box", background: PAPER, borderRadius: 32 * u, transform, boxShadow: `0 ${20 * u}px ${60 * u}px rgba(20,24,32,0.2)`, fontFamily: BODY, color: INK }}>
           <div style={{ display: "flex", alignItems: "center", gap: 28 * u, marginBottom: 36 * u }}>
             <div style={{ width: 96 * u, height: 96 * u, borderRadius: "50%", background: accentColor, color: PAPER, fontSize: 46 * u, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{name.slice(0, 1).toUpperCase()}</div>

@@ -34,9 +34,11 @@ Moving a scene in time re-renders it and everything after it.
 ## 4. Shorts from each video
 
 `lib/shorts.py`: `cut_down(props, keep)` keeps the chosen narration sentences with their scenes, captions and sounds;
-`cut_audio` cuts the finished narration and music the same way; `vertical(props, headline)` gives 1080x1920, larger captions
-above the app buttons and an opening headline. No new voice, footage or model call. Motion graphics, quote cards and app
-scenes have an upright layout (all 35 El Niño scenes were checked). A label whose place leaves the frame goes with it.
+`cut_audio` cuts the finished narration and music the same way; `vertical(props, headline)` gives 1080x1920, larger captions low in the frame
+and an opening headline. No new voice, footage or model call. Motion graphics, quote cards and app
+scenes have an upright layout (all 35 El Niño scenes were checked). The drawn ocean always shows both countries, globes show the
+whole disc, and flat maps keep the width of the wide video. Clips fill the frame; name the ones whose sides matter in `whole` and
+they are shown at full width over a blurred copy of themselves.
 
 ## 5. RedNote version, all Chinese
 

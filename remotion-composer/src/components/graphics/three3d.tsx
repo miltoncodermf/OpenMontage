@@ -41,9 +41,10 @@ export const project = (p: THREE.Vector3, camera: THREE.PerspectiveCamera, W: nu
   return { x: ((v.x + 1) / 2) * W, y: ((1 - v.y) / 2) * H, z: v.z };
 };
 
-export const makeCamera = (fov: number, aspect: number, position: THREE.Vector3, target: THREE.Vector3) => {
-  // A vertical frame sees a much narrower strip at the same angle, so open the angle part of the way.
-  if (aspect < 1) fov = (Math.atan(Math.tan((fov * Math.PI) / 360) * 1.4) * 360) / Math.PI;
+export const makeCamera = (fov: number, aspect: number, position: THREE.Vector3, target: THREE.Vector3, keepWidth = 1) => {
+  // A vertical frame sees a much narrower strip at the same angle, so open the angle: `keepWidth` 1 shows everything that a
+  // wide frame shows from left to right, 0.6 about its middle square.
+  if (aspect < 1) fov = (Math.atan((Math.tan((fov * Math.PI) / 360) * keepWidth * (16 / 9)) / aspect) * 360) / Math.PI;
   const camera = new THREE.PerspectiveCamera(fov, aspect, 0.05, 100);
   camera.position.copy(position);
   camera.lookAt(target);

@@ -81,12 +81,21 @@ def cut_down(props: dict[str, Any], keep: list[int], *, min_seconds: float = MIN
     return out, ranges
 
 
-def vertical(props: dict[str, Any], headline: str = "", headline_seconds: float = 3.0) -> dict[str, Any]:
-    """The same scenes on a 9:16 canvas: larger captions above the platform's buttons, page captures as readable quotes."""
+def vertical(props: dict[str, Any], headline: str = "", headline_seconds: float = 3.0,
+             whole: tuple[str, ...] = ()) -> dict[str, Any]:
+    """The same scenes on a 9:16 canvas: larger captions low in the frame, page captures as readable quotes.
+
+    Drawn oceans, globes and maps adapt by themselves. Clips and pictures fill the frame and lose their sides; ``whole``
+    names the cuts whose sides matter (a map, a chart, two things side by side), which are shown at full width instead.
+    """
     out = copy.deepcopy(props)
     out["canvas"] = dict(CANVAS)
-    out["captionStyle"] = {"bottomOffset": 430, "fontSize": 62, "wordsPerPage": 4}
+    out["captionStyle"] = {"bottomOffset": 290, "fontSize": 62, "wordsPerPage": 4}
+    if unknown := set(whole) - {c["id"] for c in out["cuts"] if c.get("source")}:
+        raise ValueError(f"no clip or picture in: {', '.join(sorted(unknown))}")
     for cut in out["cuts"]:
+        if cut["id"] in whole:
+            cut["whole_picture"] = True
         if cut.get("type") in ("evidence_scene", "document_page") and (cut.get("evidence") or {}).get("quote"):
             cut["type"] = "quote_card"
     if headline:

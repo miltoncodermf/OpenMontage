@@ -53,7 +53,7 @@ export const Credits: React.FC<{ content: CreditsContent; accent: string; headin
           </div>
         ))}
       </div>
-      {c.note && <div style={{ position: "absolute", left: side, right: side, bottom: (tall ? 340 : 48) * u, fontWeight: 600, fontSize: 29 * u, opacity: go(0.15 + 0.09 * n) }}>{c.note}</div>}
+      {c.note && <div style={{ position: "absolute", left: side, right: side, bottom: (tall ? 200 : 48) * u, fontWeight: 600, fontSize: 29 * u, opacity: go(0.15 + 0.09 * n) }}>{c.note}</div>}
     </AbsoluteFill>
   );
 };

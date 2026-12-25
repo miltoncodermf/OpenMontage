@@ -43,9 +43,12 @@ export const WorldMap: React.FC<{ content: MapContent; accent: string }> = ({ co
     const p = interpolate(t, [v.at, v.at + (v.seconds ?? 1.4)], [0, 1], { ...clamp, easing: ease });
     cam = { x: cam.x + (px(v.lon) - cam.x) * p, y: cam.y + (py(v.lat) - cam.y) * p, z: cam.z * Math.pow(v.zoom / cam.z, p) };
   }
-  const z = Math.max(1, cam.z * (H > W ? 0.65 : 1)) * interpolate(frame, [0, durationInFrames], [1, 1.06], clamp);
+  // Upright, the map keeps the width of the wide picture: it becomes a band across the frame when that is wider than it is tall.
+  const tall = H > W;
+  const wide = (Math.max(1080 / 180, 1920 / 360) * 1080) / 1920; // pixels a degree that show the same width on this canvas
+  const z = (tall ? Math.max((wide * u * cam.z) / k, W / mw) : Math.max(1, cam.z)) * interpolate(frame, [0, durationInFrames], [1, 1.06], clamp);
   const cx = Math.min(Math.max(cam.x, W / 2 / z), mw - W / 2 / z);
-  const cy = Math.min(Math.max(cam.y, H / 2 / z), mh - H / 2 / z);
+  const cy = H / z >= mh ? mh / 2 : Math.min(Math.max(cam.y, H / 2 / z), mh - H / 2 / z);
   const sx = (x: number) => W / 2 + (x - cx) * z;
   const sy = (y: number) => H / 2 + (y - cy) * z;
 
