@@ -1,0 +1,47 @@
+# Read by lib/topic_finder.py. All sources are public feeds without a key; one that does not answer is reported, not replaced.
+# type: primary (the agency, lab or paper itself) | news (an outlet) | interest (what people look up; never a source)
+# format: feed (RSS, Atom or RDF) | usgs | huggingface | hackernews | wikipedia_views
+# general: true keeps only stories that match `science_words` or that another outlet also carries.
+# YouTube channel feeds are official, but hold the latest 15 videos: a few hours of a busy news channel.
+
+window_days: 7
+max_from_one_outlet: 5
+
+sources:
+  - {name: NOAA, outlet: NOAA, type: primary, url: "https://www.noaa.gov/rss.xml"}
+  - {name: NASA news, outlet: NASA, type: primary, url: "https://www.nasa.gov/feed/"}
+  - {name: NASA video, outlet: NASA, type: primary, url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCLA_DiR1FfKNvjuUpBHmylQ"}
+  - {name: NASA Goddard, outlet: NASA, type: primary, url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCAY-SMFNfynqz1bdoaV8BeQ"}
+  - {name: NASA JPL, outlet: NASA, type: primary, url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCryGec9PdUCLjpJW2mgCuLw"}
+  - {name: ESA, outlet: ESA, type: primary, url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCIBaDdAbGlFDeS33shmlD0A"}
+  - {name: ESO, outlet: ESO, type: primary, url: "https://www.youtube.com/feeds/videos.xml?channel_id=UC3wdzpEoLU7X0jK84FSMj-w"}
+  - {name: EUMETSAT, outlet: EUMETSAT, type: primary, url: "https://www.youtube.com/feeds/videos.xml?channel_id=UC_ASvU-nu-hwjxxMQeRZsmA"}
+  - {name: World Meteorological Organization, outlet: WMO, type: primary, url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCD1ltmUC6EawF9Gh1lbq01Q"}
+  - {name: World Health Organization, outlet: WHO, type: primary, url: "https://www.youtube.com/feeds/videos.xml?channel_id=UC07-dOwgza1IguKA86jqxNA"}
+  - {name: USGS, outlet: USGS, type: primary, url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCeXH8GZyV3sVqAr45AvupOA"}
+  - {name: USGS earthquakes, outlet: USGS, type: primary, format: usgs, url: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/significant_week.geojson"}
+  - {name: CERN, outlet: CERN, type: primary, url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCrHXK2A9JtiexqwHuWGeSMg"}
+  - {name: arXiv astronomy, outlet: arXiv, type: primary, url: "https://export.arxiv.org/api/query?search_query=cat:astro-ph.EP&sortBy=submittedDate&sortOrder=descending&max_results=40"}
+  - {name: Hugging Face daily papers, outlet: Hugging Face papers, type: primary, format: huggingface, url: "https://huggingface.co/api/daily_papers?limit=50"}
+  - {name: Nature video, outlet: Nature, type: news, url: "https://www.youtube.com/feeds/videos.xml?channel_id=UC7c8mE90qCtu11z47U0KErg"}
+  - {name: Science magazine, outlet: Science, type: news, url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCv0aU2eKry3kdSTnFa8QAWA"}
+  - {name: New Scientist, outlet: New Scientist, type: news, url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCt5OA3LingpZBeEyPYmputQ"}
+  - {name: SciNews, outlet: SciNews, type: news, url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCjU6ZwoTQtKWfz1urL7XcbA"}
+  - {name: ScienceDaily, outlet: ScienceDaily, type: news, url: "https://www.sciencedaily.com/rss/top/science.xml"}
+  - {name: BBC Science, outlet: BBC, type: news, url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"}
+  - {name: BBC News video, outlet: BBC, type: news, general: true, url: "https://www.youtube.com/feeds/videos.xml?channel_id=UC16niRr50-MSBwiO3YDb3RA"}
+  - {name: Reuters, outlet: Reuters, type: news, general: true, url: "https://www.youtube.com/feeds/videos.xml?channel_id=UChqUTb7kYRX8-EiaN3XFrSQ"}
+  - {name: Associated Press, outlet: AP, type: news, general: true, url: "https://www.youtube.com/feeds/videos.xml?channel_id=UC52X5wxOL_s5yw0dQk7NtgA"}
+  - {name: DW News, outlet: DW, type: news, general: true, url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCknLrEdhRCp1aegoMqRaCZg"}
+  - {name: Al Jazeera English, outlet: Al Jazeera, type: news, general: true, url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCNye-wNBqNL5ZzHSJj3l8Bg"}
+  - {name: PBS NewsHour, outlet: PBS, type: news, general: true, url: "https://www.youtube.com/feeds/videos.xml?channel_id=UC6ZFN9Tx6xh-skXCuRHCDpQ"}
+  - {name: Hacker News, outlet: Hacker News, type: interest, format: hackernews, general: true, url: "https://hacker-news.firebaseio.com/v0/topstories.json"}
+  - {name: Wikipedia most read, outlet: Wikipedia, type: interest, format: wikipedia_views, url: "https://wikimedia.org/api/rest_v1/metrics/pageviews/top/en.wikipedia/all-access/{yyyy}/{mm}/{dd}"}
+
+science_words: [climate, weather, storm, hurricane, typhoon, cyclone, flood, drought, heat, heatwave, wildfire, earthquake, quake, tsunami,
+  volcano, eruption, ocean, ice, glacier, nasa, space, spacecraft, asteroid, comet, moon, mars, rocket, satellite, telescope, planet,
+  scientist, scientists, researchers, study, physics, fossil, dinosaur, species, whale, virus, outbreak, vaccine, energy, battery, solar,
+  nuclear, fusion, ai, robot, chip, quantum, aurora, eclipse, tornado, blizzard, snow, polar]
+
+# Titles that are never a topic by themselves.
+skip_titles: ["^live\\b", "\\blive:", "livestream", "\\btrailer\\b", "\\bpodcast\\b", "webinar", "press conference", "\\bepisode \\d+", "happy holidays"]
