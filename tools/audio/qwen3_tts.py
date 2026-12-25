@@ -67,6 +67,8 @@ class Qwen3TTS(BaseTool):
         import soundfile as sf
         import torch
 
+        from lib.pronunciation import spoken
+
         started, seed = time.time(), int(inputs.get("seed", 7))
         speaker = inputs.get("speaker") or "Uncle_Fu"
         if speaker not in SPEAKERS:
@@ -77,7 +79,7 @@ class Qwen3TTS(BaseTool):
 
                 Qwen3TTS._model = Qwen3TTSModel.from_pretrained(os.environ.get("QWEN3_TTS_MODEL") or MODEL, device_map="cuda:0" if torch.cuda.is_available() else "cpu", dtype=torch.bfloat16)
             torch.manual_seed(seed)
-            text = str(inputs["text"])
+            text, _ = spoken(str(inputs["text"]), "chinese")
             waves, rate = Qwen3TTS._model.generate_custom_voice(
                 text=text, language="Chinese", speaker=speaker, instruct=inputs.get("instruct") or "", max_new_tokens=200 + 12 * len(text))
         except Exception as exc:

@@ -1,0 +1,41 @@
+# How the narrator says names and terms. Applied to every recording by lib/pronunciation.py; captions keep the written form.
+#
+# ipa    English, Kokoro voice, in misaki's letters: A = ay, I = eye, O = oh, W = ow, Y = oy, ʤ = j, ʧ = ch, ˈ before the stressed syllable.
+# say    English, the presenter's own voice (Chatterbox): a respelling in ordinary letters.
+# zh     Mandarin: common characters with the right sound. Also for a rare character that the voice skips or guesses.
+# also   other spellings of the same word.   heard   what a speech recogniser writes for it, so a good recording is not made again.
+#
+# List only what a voice gets wrong or may get wrong. Upper and lower case count for words in capitals only.
+terms:
+  # Weather and climate
+  El Niño: {also: [El Nino], ipa: ˌɛl nˈinjO}
+  La Niña: {also: [La Nina], ipa: lˌɑ nˈinjə}
+  Niño: {ipa: nˈinjO}
+  Niña: {ipa: nˈinjə}
+  NOAA: {ipa: nˈOə, zh: 诺亚, heard: [Noah]}
+  ENSO: {ipa: ˈɛnsO, zh: 恩索, heard: [Enzo, Enso, En so]}
+
+  # Places and wildlife
+  Galápagos: {also: [Galapagos], ipa: ɡəlˈɑpəɡOs}
+  Kiribati: {ipa: kˈɪɹəbˌæs, say: Kirri-bass, heard: [Kiribas]}
+  anchoveta: {ipa: ˌænʧəvˈɛTə}
+  São Paulo: {also: [Sao Paulo], ipa: sˌW pˈWlO}
+
+  # Technology
+  Qwen: {ipa: kwˈɛn}
+  Huawei: {ipa: wˈɑwˌA}
+  Xiaomi: {ipa: ʃˈWmi}
+  Xiaohongshu: {ipa: ʃˌWhˌʊŋʃˈu}
+  PostgreSQL: {ipa: pˈOstɡɹɛs kjˌuˈɛl}
+  JSON: {ipa: ʤˈAsən}
+  YAML: {ipa: jˈæməl, say: Yammel}
+  LLaMA: {also: [Llama], ipa: lˈɑmə, say: Lama}
+
+  # Mandarin: rare characters
+  鳀: {zh: 提}
+
+# Names that were checked and need no help, by language. lib/pronunciation.unlisted() stays silent about these.
+checked:
+  english: [NASA, WMO, JPL, UN, US, USA, UK, EU, AI, API, CPU, GPU, GDP, Peru, Lima, Ecuador, Guayaquil, Indonesia, Jakarta, Philippines,
+            Pacific, Asia, Africa, Australia, South America, United States, NVIDIA, GitHub, OpenAI, Anthropic, Claude, Linux, Reuters]
+  chinese: [NASA]

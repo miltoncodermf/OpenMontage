@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 
 from lib.content_checks import find_numbers
+from lib.pronunciation import spoken
 from lib.shorts import sentences
 
 MAX_PAGE_WIDTH = 12.5  # caption page width in Chinese characters at the vertical size; digits and Latin count about half
@@ -213,7 +214,8 @@ def speak(narration: list[str], say: Callable[[int, str, Path], Any], out: Path 
         lines = narration[n: n + count]
         n += count
         text = "".join(line.replace("|", "") for line in lines)
-        wav = work / f"{hashlib.sha256(f'{voice}|{k}|{text}'.encode()).hexdigest()[:16]}.wav"
+        said, _ = spoken(text, "chinese")  # the voice tool does the same; here it makes a changed pronunciation a new recording
+        wav = work / f"{hashlib.sha256(f'{voice}|{k}|{said}'.encode()).hexdigest()[:16]}.wav"
         if not wav.is_file():
             say(k, text, wav)
         audio, rate = sf.read(str(wav), dtype="float32")

@@ -9,6 +9,7 @@
 - **Fact linking:** every factual claim carries a `fact_id` into `fact_sheet.json`; claims with `untrusted_source: true` must be cross-checked or reworded.
 - **Presenter marks:** mark each section's lines as intended for **presenter full-screen** (hook, section intros, outro) or **voice-over** (everything else — presenter PIP is a scene-director decision). Presenter lines should be conversational and short; the twin lip-syncs them.
 - Write narration for the **locked voice** (`voice_profile`): no unpronounceable tokens; spell out symbols and code identifiers as they should be spoken; avoid literal punctuation the TTS would read aloud.
+- **Names:** run `lib/pronunciation.unlisted(narration)` (with `"chinese"` for a Mandarin script). Record what it returns in one short test line, listen, and add each name to `config/pronunciation.yaml` before the narration is made (`docs/pronunciation.md`). Keep the written form in the script: the voice tools apply the list themselves.
 - Output `artifacts/script.json` with scene IDs (`s1`, `s2`, …), narration text, estimated durations, presenter marks.
 - Run the `critic.script` pass (deep tier) before checkpointing: pacing, claim sourcing, hook strength.
 - **Numbers:** every number, also in words ("a quarter", "two million"), needs a fact in `fact_sheet.json` that states it, with a source and `published_at`. `lib/content_checks.number_problems` must return `[]` for the narration.

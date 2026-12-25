@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from lib import chatterbox_runner
+from lib.pronunciation import spoken
 from lib import voice_lab as vl
 
 MAX_TAKES = 4
@@ -79,7 +80,8 @@ def resolve_profile(prof_path: Path) -> dict[str, Any]:
             "speed": float(prof.get("speed", 1.0)), "seed": int(prof.get("seed", 1234))}
 
 
-def synthesize_narration(prof_path: Path, text: str, out_path: Path, *, workdir: Path | None = None) -> dict[str, Any]:
+def synthesize_narration(prof_path: Path, text: str, out_path: Path, *, workdir: Path | None = None,
+                         pronunciations: dict[str, str] | None = None) -> dict[str, Any]:
     """Locked-voice narration → ``out_path`` (48 kHz wav, polished, at the profile's speed). Returns a report."""
     import subprocess
 
@@ -92,27 +94,28 @@ def synthesize_narration(prof_path: Path, text: str, out_path: Path, *, workdir:
     if not chunks:
         raise ValueError("no text to synthesize")
     sentences = [c for c, _ in chunks]
+    said = [spoken(c, "english", pronunciations) for c in sentences]
     ctx = tempfile.TemporaryDirectory() if workdir is None else None
     work = Path(workdir) if workdir else Path(ctx.name)  # type: ignore[union-attr]
     try:
         work.mkdir(parents=True, exist_ok=True)
-        rep = chatterbox_runner.synthesize(r["owner_ref"], r["donor_refs"], [cand], sentences, work / "take1", seed=seed)
+        rep = chatterbox_runner.synthesize(r["owner_ref"], r["donor_refs"], [cand], [s for s, _ in said], work / "take1", seed=seed)
         sr = rep["candidates"][0]["sr"]
         best: dict[int, dict[str, Any]] = {}
         for ch in rep["candidates"][0]["chunks"]:
-            cov = vl.asr_coverage(Path(ch["raw"]), ch["text"])
-            best[ch["idx"]] = {**ch, "asr": cov, "takes": 1, "ok": vl.chunk_ok(ch["text"], cov["heard"], cov["coverage"])}
+            cov = vl.asr_coverage(Path(ch["raw"]), sentences[ch["idx"]])
+            best[ch["idx"]] = {**ch, "asr": cov, "takes": 1, "ok": vl.chunk_ok(sentences[ch["idx"]], cov["heard"], cov["coverage"])}
         for take in range(2, MAX_TAKES + 1):
             bad = [i for i, b in best.items() if not b["ok"]]
             if not bad:
                 break
             keys = [f"{cand['candidate_id']}:{i}" for i in bad]
             seeds = {f"{cand['candidate_id']}:{i}": seed + 101 * take + i for i in bad}
-            retry = chatterbox_runner.synthesize(r["owner_ref"], r["donor_refs"], [cand], sentences, work / f"take{take}",
+            retry = chatterbox_runner.synthesize(r["owner_ref"], r["donor_refs"], [cand], [s for s, _ in said], work / f"take{take}",
                                                  seed=seed, only=keys, seeds=seeds)
             for ch in retry["candidates"][0]["chunks"]:
-                cov = vl.asr_coverage(Path(ch["raw"]), ch["text"])
-                ok = vl.chunk_ok(ch["text"], cov["heard"], cov["coverage"])
+                cov = vl.asr_coverage(Path(ch["raw"]), sentences[ch["idx"]])
+                ok = vl.chunk_ok(sentences[ch["idx"]], cov["heard"], cov["coverage"])
                 best[ch["idx"]]["takes"] = take
                 if ok or cov["coverage"] > best[ch["idx"]]["asr"]["coverage"]:
                     best[ch["idx"]] = {**ch, "asr": cov, "takes": take, "ok": ok}
@@ -145,7 +148,7 @@ def synthesize_narration(prof_path: Path, text: str, out_path: Path, *, workdir:
         if ctx is not None:
             ctx.cleanup()
     incomplete = [i + 1 for i in range(len(sentences)) if not best[i]["ok"]]
-    return {"sentences": len(sentences), "speed": tempo, "time_stretch": ("rubberband-cli R3" if r3 else (vl.time_stretch_filter(tempo) or "none")) if tempo != 1.0 else "none",
+    return {"sentences": len(sentences), "pronunciations": {t: s for _, names in said for t, s in names.items()}, "speed": tempo, "time_stretch": ("rubberband-cli R3" if r3 else (vl.time_stretch_filter(tempo) or "none")) if tempo != 1.0 else "none",
             "polish_chain": chain, "output_dereverb": r["profile"].get("output_dereverb"), "takes": [best[i]["takes"] for i in range(len(sentences))], "rerolled": sum(1 for i in best if best[i]["takes"] > 1),
             "incomplete_sentences": incomplete,
             "warning": (f"sentence(s) {incomplete} may still be cut short after {MAX_TAKES} takes" if incomplete else None)}
