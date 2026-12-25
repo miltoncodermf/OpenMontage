@@ -10,6 +10,6 @@
 - Clips show a small picture of the shot used, the maker and the licence.
 - Wide videos get two columns, upright ones one list that stays above the phone app's buttons. Long lists continue on a second screen.
 - Chinese: titles, outlets and dates are translated through the usual checks. The maker's name stays as the licence states it.
-- `end_card_problems` finds a source or clip that was added after the card was made. `credits_text` gives the list with links.
+- `end_card_problems` finds a source or clip that was added after the card was made. The list with links belongs in the description (`lib/youtube_package.py`).
 
 The card is silent. Music that was cut to the length of the video has to be made 4 to 8 seconds longer.

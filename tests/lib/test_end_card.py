@@ -110,8 +110,3 @@ def test_chinese_card_keeps_the_maker_and_needs_every_translation():
     del missing["Reuters"]
     with pytest.raises(ValueError, match="Reuters"):
         ec.add_end_card(zh, _credits(), strings=missing)
-
-
-def test_text_for_the_description_has_links():
-    text = ec.credits_text(_credits())
-    assert "- World Meteorological Organization, 3 Dec 2026, 22 Dec 2026: https://wmo.int/a" in text and "https://nasa.gov/film" in text

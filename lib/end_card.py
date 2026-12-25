@@ -252,12 +252,3 @@ def end_card_problems(props: dict[str, Any], credits: dict[str, Any]) -> list[st
         return problems + ([f"the end card lists {len(shown)} credits, the video needs {len(wanted)}"] if len(shown) != len(wanted) else [])
     problems += [f"not on the end card: {name} ({detail or by})" for _, name, by, detail in sorted(wanted - shown)]
     return problems + [f"on the end card but not in the video: {name} ({detail or by})" for _, name, by, detail in sorted(shown - wanted)]
-
-
-def credits_text(credits: dict[str, Any]) -> str:
-    """The same list with links, for the video's description."""
-    lines = []
-    for kind, title in (("sources", "Sources"), ("media", "Pictures and clips")):
-        if credits[kind]:
-            lines += [title, *(f"- {', '.join(x for x in (r['name'], r['by'], r['detail']) if x)}{': ' + ' '.join(r['urls']) if r['urls'] else ''}" for r in credits[kind]), ""]
-    return "\n".join(lines).strip()
