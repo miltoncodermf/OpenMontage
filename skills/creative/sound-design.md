@@ -129,6 +129,8 @@ TARGET LUFS:    -14 LUFS (YouTube/TikTok/IG) | -16 LUFS (podcasts)
 
 ## Applying to OpenMontage
 
+For Explainer props, `lib/sound_design.py` does the steps below in one go, with 15 bundled CC0 effects (`assets/sfx/sounds.json`).
+
 When the **audio_mixer** tool is used in the compose stage:
 
 1. Set narration as primary track, music as secondary
