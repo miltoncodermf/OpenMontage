@@ -183,13 +183,14 @@ def _warp(points: list[tuple[float, float]], x: float) -> float:
 
 
 def speak(narration: list[str], say: Callable[[int, str, Path], Any], out: Path | str, *, voice: str = "", together: list[int] | None = None,
-          pauses: list[float] | None = None, hear: Callable[[Path], list[tuple[str, float, float]]] | None = None) -> dict[str, Any]:
+          pauses: list[float] | None = None, breath: float = 0.0, hear: Callable[[Path], list[tuple[str, float, float]]] | None = None) -> dict[str, Any]:
     """Make the narration track at the voice's own pace; ``localize`` then lets the scenes follow it.
 
     ``together`` is how many sentences go in each recording, for example ``[5, 7]``. Longer recordings sound like one person
     telling a story; sentences recorded one by one jump in pitch and mood. ``say(k, text, wav_path)`` makes recording ``k``
     with its own direction (feeling, pace, where to pause). ``voice`` names the voice and the directions, so a recording that
     did not change is not made again. ``pauses`` are the seconds of silence after each recording.
+    ``breath`` is extra silence between the sentences inside a recording: voices hurry from one to the next, narrators do not.
     ``hear(wav_path)`` is a speech recogniser with word times: it finds the sentences in a recording, places the captions and
     catches a wrong reading. It is needed when a recording holds more than one sentence.
     Returns ``{"spans", "heard", "seconds", "problems"}``; the file is written only when nothing is wrong.
@@ -232,7 +233,11 @@ def speak(narration: list[str], say: Callable[[int, str, Path], Any], out: Path 
             said = "".join(re.findall(r"\w", "".join(w for w, _, _ in words)))
             if difflib.SequenceMatcher(None, "".join(re.findall(r"\w", text)), said, autojunk=False).ratio() < 0.7:
                 problems.append(f"recording {k}: heard {said!r} for {text!r}")
-        for a, b in _sentence_times(lines, words, length):
+        times = _sentence_times(lines, words, length)
+        if breath and len(times) > 1:
+            audio, words, times = _breathe(audio, rate, words, times, breath)
+            length = len(audio) / rate
+        for a, b in times:
             spans.append((round(at + a, 3), round(at + b, 3)))
             heard.append(None if words is None else [(w, x - a, y - a) for w, x, y in words if y > a - 0.05 and x < b + 0.05])
         pieces.append((at, audio))
@@ -244,6 +249,28 @@ def speak(narration: list[str], say: Callable[[int, str, Path], Any], out: Path 
             track[a: a + len(audio)] += audio[: len(track) - a]
         sf.write(str(out), track, rate)
     return {"spans": spans, "heard": heard, "seconds": round(at, 3), "problems": problems}
+
+
+def _breathe(audio, rate: int, words: list, times: list, breath: float):
+    """Open every gap between two sentences by ``breath`` seconds, at its quietest point."""
+    import numpy as np
+
+    cuts, step = [], max(1, rate // 100)
+    for (_, end), (start, _) in zip(times, times[1:]):
+        a, b = int(max(0, end - 0.15) * rate), int((start + 0.15) * rate)
+        level = [float(np.square(audio[i: i + 4 * step]).mean()) for i in range(a, max(a + 1, b - 4 * step), step)]
+        cuts.append((a + int(np.argmin(level)) * step + 2 * step) / rate)
+    later = lambda t: t + breath * sum(t >= c for c in cuts)
+    parts, done = [], 0
+    for c in cuts:
+        parts += [audio[done: int(c * rate)], np.zeros(int(breath * rate), dtype="float32")]
+        done = int(c * rate)
+    moved = []
+    for word, a, b in words:
+        shift = later((a + b) / 2) - (a + b) / 2
+        moved.append((word, a + shift, b + shift))
+    shifts = [breath * k for k in range(len(times))]
+    return np.concatenate(parts + [audio[done:]]), moved, [(a + s, b + s) for (a, b), s in zip(times, shifts)]
 
 
 def _sentence_times(lines: list[str], words: list[tuple[str, float, float]] | None, length: float) -> list[tuple[float, float]]:

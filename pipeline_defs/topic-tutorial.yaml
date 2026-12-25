@@ -159,7 +159,8 @@ stages:
       - tts_selector
       - mlx_tts
       - piper_tts
-      - qwen3_tts               # free local Mandarin voice that follows directions, for the RedNote version
+      - voxcpm_tts              # free local Mandarin documentary narrator, for the RedNote version
+      - qwen3_tts               # free local Mandarin voice that follows acting directions
       - kokoro_zh_tts           # rough Mandarin draft
       - google_flow_import
       - gemini_omni_video

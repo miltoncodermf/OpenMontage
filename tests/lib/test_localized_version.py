@@ -84,6 +84,15 @@ def test_one_recording_of_several_sentences_is_split_where_they_are_heard(tmp_pa
         lv.speak(LINES, _record(5.5), tmp_path / "x.wav", together=[2])
 
 
+def test_breath_opens_the_gap_between_sentences(tmp_path):
+    heard = [("降雨减少了", 0.2, 1.4), ("25%", 1.6, 2.4), ("60多人", 3.5, 4.4), ("离开", 4.6, 5.2)]
+    made = lv.speak(LINES, _record(5.5), tmp_path / "zh.wav", together=[2], pauses=[1.0], breath=0.5, hear=lambda wav: heard)
+    assert made["spans"] == [(0.35, 2.55), (4.15, 5.85)] and made["seconds"] == 7.15
+    assert made["heard"][1][0][1] == pytest.approx(0.0, abs=0.01)
+    audio, rate = sf.read(tmp_path / "zh.wav")
+    assert (np.abs(audio[int(2.4 * rate): int(4.3 * rate)]) < 0.01).sum() == pytest.approx(0.5 * rate, rel=0.02)
+
+
 def test_bad_recordings_are_refused(tmp_path):
     assert "silent" in lv.speak(LINES, _record(2, quiet=True), tmp_path / "a.wav")["problems"][0]
     assert "syllables a second" in lv.speak(LINES, _record(0.8), tmp_path / "b.wav")["problems"][0]
