@@ -717,6 +717,7 @@ The `.agents/skills/` directory is large. When you're not coming in through a to
 | How does a tool actually work? | the tool's `usage_location` from the registry |
 | How should this pipeline stage behave? | `skills/pipelines/<pipeline>/...` |
 | What is the checkpoint/review policy? | `skills/meta/` |
+| What should the next video be about? | `skills/creative/topic-finding.md` (weekly list, tool `topic_finder`) |
 
 ## What Not To Do
 
