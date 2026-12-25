@@ -24,11 +24,12 @@ from lib.loudness import TARGET_LUFS, measure, within_target
 SR, HOP = 48000, 480  # 10 ms steps
 SFX_DIR = Path(__file__).resolve().parents[1] / "assets/sfx"
 MUSIC_UNDER_SPEECH_DB = -20.0  # W3C: background at least 20 dB below speech
+EFFECTS_DB = -3.0              # documentary restraint: effects are felt more than noticed
 MUSIC_LIFT_DB = 9.0            # how far the music comes up when nobody speaks for a while
 SHORT_PAUSE, LONG_PAUSE = 0.35, 1.2  # seconds: no lift below the first, full lift from the second
 GROUP_GAP = 1.5                # seconds between the effects of two different moments
-WHOOSH_GAP = 10.0              # not every cut gets a sound
-MAX_PER_MINUTE = 24
+WHOOSH_GAP = 15.0              # not every cut gets a sound
+MAX_PER_MINUTE = 16
 # No playful sound while the video speaks of people being hurt.
 GRAVE = re.compile(r"\b(kill\w*|dead|deaths?|died|dying|victims?|injur\w+|wounded|casualt\w+|affected|emergency|famine|suicide|murder\w*|war)\b"
                    r"|死亡|遇难|丧生|受灾|受伤|紧急状态|灾民|战争", re.I)
@@ -71,8 +72,6 @@ def _scene_sounds(cut: dict[str, Any]) -> list[tuple[float, str, float, str]]:
             out += [(m["at"], "data-number-land", -5, "value marked") for m in c.get("marks") or []]
         elif t == "scale":
             out = [(i["at"], "pop-small-in", 0, "circle appears") for i in c["items"]]
-        elif t in ("map", "globe"):
-            out = [(x["at"], "pop-small-in", -2, "label appears") for key in ("countries", "points", "areas") for x in c.get(key) or [] if x.get("label")]
         elif t == "claim":
             out = [(c["at"], "impact-light-soft", 0, "verdict appears")]
         elif t == "roadmap":
@@ -209,7 +208,7 @@ def _fit(music: Any, n: int, overlap: float = 2.0) -> Any:
 
 
 def mix(props: dict[str, Any], voice: Path | str, music: Path | str | None, out: Path | str, effects: list[dict[str, Any]], *,
-        music_db: float = MUSIC_UNDER_SPEECH_DB, lift_db: float = MUSIC_LIFT_DB, effects_db: float = 0.0, music_offset: float = 0.0,
+        music_db: float = MUSIC_UNDER_SPEECH_DB, lift_db: float = MUSIC_LIFT_DB, effects_db: float = EFFECTS_DB, music_offset: float = 0.0,
         fade_in: float = 0.5, fade_out: float = 1.5) -> dict[str, Any]:
     """Write voice, music and effects as one mastered file as long as the picture, and return what was measured.
 

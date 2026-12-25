@@ -4,8 +4,8 @@
 
 - **Music under the voice.** 20 dB below the voice while somebody speaks, with a small dip around 2.8 kHz where consonants live. It rises
   by up to 9 dB when nobody speaks: a little in a breath, fully in a pause of 1.2 s or more, and it is down again before the next word.
-- **Effects.** Counters tick and land, bars grow, charts swell in, map labels pop, quotes get a highlighter, and at most one scene change in
-  ten seconds gets a soft whoosh. Each sound's own peak meets the moment on screen. Scenes that show or mention people being hurt get none.
+- **Effects.** Counters tick and land, bars grow, charts swell in, quotes get a highlighter, and at most one scene change in
+  fifteen seconds gets a soft whoosh. Map labels are silent. Everything sits 3 dB below the kit's own level (`effects_db`). Each sound's own peak meets the moment on screen. Scenes that show or mention people being hurt get none.
 - **Result.** One file at -14 LUFS with voice, music and effects. `sound_problems` refuses music or effects that are too loud for the voice.
 - **Music without a track.** `lib/music_bed.py` makes a bed from scratch in three moods; `seed` changes key and pattern.
 
