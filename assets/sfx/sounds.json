@@ -1,0 +1,196 @@
+{
+ "source": {
+  "name": "SFX Kit by Wyzowl",
+  "version": "1.0.0",
+  "source_url": "https://wyzowl.com/sfx-kit/",
+  "repository": "https://github.com/wyzowl/sfx-kit",
+  "license": "CC0-1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "attribution": "Sound effects: SFX Kit by Wyzowl",
+  "obtained_from": "npm @fastmotion/sfx 0.7.0 (FLAC copies of the kit)",
+  "retrieved_at": "2026-12-25",
+  "note": "Made from scratch with code, no samples from other libraries, according to the source page. CC0 asks for no credit; we give it anyway."
+ },
+ "sounds": {
+  "whoosh-slow-soft": {
+   "name": "Whoosh, slow and soft",
+   "seconds": 1.049,
+   "sync": 0.452,
+   "meets": "move-peak",
+   "lufs": -24,
+   "rate": [
+    0.85,
+    1.2
+   ],
+   "sha256": "f0008e7f9f24da5cf4a7057ad3ba5b46b7b83f80117d83993e5063569b7c1c22"
+  },
+  "whoosh-medium-soft": {
+   "name": "Whoosh, medium and soft",
+   "seconds": 0.543,
+   "sync": 0.229,
+   "meets": "move-peak",
+   "lufs": -24,
+   "rate": [
+    0.85,
+    1.2
+   ],
+   "sha256": "c68165dee173044563b6a5391dd874b196f9cd02053b16054519f6f3998109e1"
+  },
+  "swish-soft": {
+   "name": "Swish, soft",
+   "seconds": 0.223,
+   "sync": 0.085,
+   "meets": "move-peak",
+   "lufs": -24,
+   "rate": [
+    0.85,
+    1.2
+   ],
+   "sha256": "f68d39a5ba88be20f323b59ef5fa9bcdbf035ac92a0d018b2c72a49a90f3d858"
+  },
+  "data-bar-grow": {
+   "name": "Bar growing",
+   "seconds": 0.35,
+   "sync": 0.328,
+   "meets": "arrival",
+   "lufs": -23,
+   "rate": [
+    0.85,
+    1.2
+   ],
+   "sha256": "e9efacc8803a5e9f4e26bff30acf1e0eecdab4cc9eafaafadc73967ed4a48663"
+  },
+  "data-chart-reveal": {
+   "name": "Chart reveal",
+   "seconds": 0.833,
+   "sync": 0.007,
+   "meets": "action-start",
+   "lufs": -23,
+   "rate": [
+    0.85,
+    1.2
+   ],
+   "sha256": "1326564cfc9efee7661ab5f9eb76c827a0e7b3fb4d1bc791d0c46374e7a08e13"
+  },
+  "data-countup-short": {
+   "name": "Count-up, short",
+   "seconds": 0.621,
+   "sync": 0,
+   "meets": "action-start",
+   "lufs": -25,
+   "rate": [
+    0.85,
+    1.2
+   ],
+   "sha256": "264146e924cdbcdd191c976fc8d7cf2f8b68915461a8b77c54b32d3781e5e103"
+  },
+  "data-countup-medium": {
+   "name": "Count-up, medium",
+   "seconds": 1.222,
+   "sync": 0,
+   "meets": "action-start",
+   "lufs": -25,
+   "rate": [
+    0.85,
+    1.2
+   ],
+   "sha256": "841f976a666c36eb35dbae046d4c000f329d72431e3759a11f4dc5bd92ebdd45"
+  },
+  "data-countup-long": {
+   "name": "Count-up, long",
+   "seconds": 2.219,
+   "sync": 0,
+   "meets": "action-start",
+   "lufs": -25,
+   "rate": [
+    0.85,
+    1.2
+   ],
+   "sha256": "ded7e88ee79a7671fc7bc8b7a6adf54078531081e2a316ebd6510a84f23392ed"
+  },
+  "data-number-land": {
+   "name": "Number landing",
+   "seconds": 0.233,
+   "sync": 0.011,
+   "meets": "instant",
+   "lufs": -22,
+   "rate": [
+    0.85,
+    1.2
+   ],
+   "sha256": "80c7910f52967c29d1365aef2f8a9937f8e727422144ef61ab25368b5a4a13a8"
+  },
+  "pop-small-in": {
+   "name": "Pop in, small",
+   "seconds": 0.04,
+   "sync": 0.01,
+   "meets": "instant",
+   "lufs": -25,
+   "rate": [
+    0.85,
+    1.25
+   ],
+   "sha256": "8919fae0f4425f11c3586fc3876bce75fca380a92b76c35c30939b8aa675648c"
+  },
+  "foley-paper-slide": {
+   "name": "Paper slide",
+   "seconds": 0.492,
+   "sync": 0.006,
+   "meets": "action-start",
+   "lufs": -25,
+   "rate": [
+    0.9,
+    1.12
+   ],
+   "sha256": "7635959cc7e15ce34298a8eccfc59679290769ffdf524fa2da7fd2b68722c64f"
+  },
+  "impact-light-soft": {
+   "name": "Impact, light, on a soft surface",
+   "seconds": 0.166,
+   "sync": 0.012,
+   "meets": "instant",
+   "lufs": -25,
+   "rate": [
+    0.92,
+    1.1
+   ],
+   "sha256": "8163d7baec895dc7d0da0b09f93c00adb8d433840da5fa4574e0d9a226db0e10"
+  },
+  "writing-highlighter": {
+   "name": "Highlighter",
+   "seconds": 0.381,
+   "sync": 0,
+   "meets": "action-start",
+   "lufs": -27,
+   "rate": [
+    0.85,
+    1.2
+   ],
+   "sha256": "02f6af94636bdb24e27f934ad577814cec3261f5953b658f09ffe4a7cf311f6e"
+  },
+  "click-mouse-soft": {
+   "name": "Mouse click, soft",
+   "seconds": 0.099,
+   "sync": 0.009,
+   "meets": "instant",
+   "lufs": -29,
+   "rate": [
+    0.9,
+    1.15
+   ],
+   "sha256": "f28f73898bceeff502a9452e43842c9f609fc39a6a152b62a00823ab60fb1b06"
+  },
+  "keyboard-typing-steady-short": {
+   "name": "Typing, steady, short",
+   "seconds": 0.788,
+   "sync": 0,
+   "meets": "action-start",
+   "lufs": -27,
+   "rate": [
+    0.9,
+    1.1
+   ],
+   "sha256": "12332686f5fc335560dc54e52d4da6d83e116fc33d7a36282786abbfee85192d"
+  }
+ }
+}

@@ -37,6 +37,13 @@ def build_attributions(asset_manifest: dict[str, Any]) -> list[dict[str, str]]:
                 "license": str(a.get("license", "self-captured")),
                 "source_url": str(a["source_url"]),
             }
+        elif atype in ("sfx", "music") and a.get("source_url") and a.get("attribution"):
+            entry = {
+                "asset_id": str(a.get("asset_id") or a.get("id")),
+                "attribution": str(a["attribution"]),
+                "license": str(a.get("license", "")),
+                "source_url": str(a["source_url"]),
+            }
         else:
             continue
         key = (entry["source_url"], entry["attribution"])
