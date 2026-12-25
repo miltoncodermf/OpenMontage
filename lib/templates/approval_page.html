@@ -69,6 +69,7 @@ for(const s of D.sections){const h=el('h2',0,s.title),p=el('p',0,s.mode==='one'?
    v.src=i.media;m.append(v,el('span','n',i.n));a.append(m)}
   const t=el('div','txt');if(i.text)t.append(el('p','big',i.text));if(i.label)t.append(el('p','src',i.label));
   if(i.quote){const q=el('p');q.append(el('q',0,i.quote));t.append(q)}if(i.line)t.append(el('p','for','For the line: '+i.line));
+  for(const w of i.notes||[])t.append(el('p','for',w));
   for(const w of i.warnings||[])t.append(el('p','warn',w));
   if(/^https:\/\//.test(i.url||'')){const x=el('a',0,'Open the source page');x.href=i.url;x.target='_blank';x.rel='noopener';const r=el('p');r.append(x);t.append(r)}
   const b=el('div','act'),c={root:a};c.yes=el('button',0,s.mode==='one'?'Pick this one':'Use it');b.append(c.yes);
