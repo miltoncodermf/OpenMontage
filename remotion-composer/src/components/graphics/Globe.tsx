@@ -58,7 +58,7 @@ export const Globe: React.FC<{ content: GlobeContent; accent: string }> = ({ con
   }
   const drift = interpolate(frame, [0, durationInFrames], [-5, 5]);
   const words = useWords();
-  const camera = makeCamera(35, W / H, at3(cam.lon + drift, cam.lat, 3.7 / cam.zoom), new THREE.Vector3());
+  const camera = makeCamera(35, W / H, at3(cam.lon + drift, cam.lat, 3.7 / cam.zoom), new THREE.Vector3(), 0.62);
 
   const land = useMemo(() => {
     const c = canvas(TW);

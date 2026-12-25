@@ -46,6 +46,16 @@ def test_vertical_shows_quotes_as_text():
     assert out["overlays"][-1]["type"] == "hook_title"
 
 
+def test_vertical_keeps_the_sides_that_matter():
+    props = _props()
+    props["cuts"][0].update(type="", source="map.mp4")
+    name = props["cuts"][0]["id"]
+    out = shorts.vertical(props, whole=(name,))
+    assert [bool(c.get("whole_picture")) for c in out["cuts"]] == [True] + [False] * (len(out["cuts"]) - 1)
+    with pytest.raises(ValueError, match="nope"):
+        shorts.vertical(props, whole=("nope",))
+
+
 def test_cut_audio_length(tmp_path):
     src = tmp_path / "a.wav"
     subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=10", str(src)], check=True)

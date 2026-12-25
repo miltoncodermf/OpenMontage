@@ -308,6 +308,8 @@ interface Cut {
   // Maps, charts, numbers and structure cards that build on cue (type: "graphic_scene")
   graphic?: GraphicSpec;
   sourceLabel?: string;
+  /** Upright videos: show the clip or picture at full width instead of cutting its sides off. */
+  whole_picture?: boolean;
   /** Start this many seconds into the scene, for a cut-down that enters it late (lib/shorts.py). */
   scene_offset_seconds?: number;
   /** [seconds since the cut, seconds inside the scene]; written by lib/localized_version.py. */
@@ -399,13 +401,32 @@ const Vignette: React.FC = () => (
   />
 );
 
+/** A wide picture in an upright frame with nothing cut off: the space above and below is the same picture, blurred and dark. */
+const WholePicture: React.FC<{
+  background: string;
+  opacity: number;
+  children: (style: React.CSSProperties) => React.ReactNode;
+}> = ({ background, opacity, children }) => (
+  <AbsoluteFill style={{ background, overflow: "hidden" }}>
+    <AbsoluteFill style={{ opacity }}>
+      <AbsoluteFill style={{ transform: "scale(1.15)" }}>
+        {children({ width: "100%", height: "100%", objectFit: "cover", filter: "blur(36px) brightness(0.5)" })}
+      </AbsoluteFill>
+      <AbsoluteFill style={{ justifyContent: "center", paddingBottom: "12%" }}>
+        {children({ width: "100%", height: "auto", boxShadow: "0 12px 60px rgba(0,0,0,0.55)" })}
+      </AbsoluteFill>
+    </AbsoluteFill>
+  </AbsoluteFill>
+);
+
 // ---------------------------------------------------------------------------
 // Enhanced Image Scene — spring physics, parallax, variety
 // ---------------------------------------------------------------------------
 
-const ImageScene: React.FC<{ src: string; animation?: string }> = ({
+const ImageScene: React.FC<{ src: string; animation?: string; whole?: boolean }> = ({
   src,
   animation,
+  whole,
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
@@ -453,6 +474,14 @@ const ImageScene: React.FC<{ src: string; animation?: string }> = ({
   }
   // "static" or "none" → just display
 
+  if (whole) {
+    return (
+      <WholePicture background="#0F172A" opacity={fadeIn * fadeOut}>
+        {(style) => <Img src={resolveAsset(src)} style={style} />}
+      </WholePicture>
+    );
+  }
+
   return (
     <AbsoluteFill style={{ overflow: "hidden", background: "#0F172A" }}>
       <Img
@@ -483,8 +512,10 @@ const VideoScene: React.FC<{
   transitionDuration?: number;
   sceneDurationSeconds: number;
   backgroundColor?: string;
+  whole?: boolean;
 }> = ({
   src,
+  whole,
   startFrom = 0,
   transitionIn,
   transitionOut,
@@ -515,6 +546,14 @@ const VideoScene: React.FC<{
         extrapolateLeft: "clamp",
         extrapolateRight: "clamp",
       });
+
+  if (whole) {
+    return (
+      <WholePicture background={backgroundColor} opacity={fadeIn * fadeOut}>
+        {(style) => <OffthreadVideo src={resolveAsset(src)} startFrom={Math.round(startFrom * fps)} style={style} muted />}
+      </WholePicture>
+    );
+  }
 
   return (
     <AbsoluteFill style={{ background: backgroundColor }}>
@@ -851,7 +890,7 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
     const animation = cut.animation || cut.transform?.animation;
 
     if (cut.source && isImage(cut.source)) {
-      return maybeWrapWithBg(<ImageScene src={cut.source} animation={animation} />);
+      return maybeWrapWithBg(<ImageScene src={cut.source} animation={animation} whole={cut.whole_picture} />);
     }
 
     if (cut.source && isVideo(cut.source)) {
@@ -864,13 +903,14 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
           transitionDuration={cut.transition_duration}
           sceneDurationSeconds={cut.out_seconds - cut.in_seconds}
           backgroundColor={cut.backgroundColor}
+          whole={cut.whole_picture}
         />,
       );
     }
 
     // Final fallback — try as image if source exists, otherwise show text_card
     if (cut.source) {
-      return maybeWrapWithBg(<ImageScene src={cut.source} animation={animation} />);
+      return maybeWrapWithBg(<ImageScene src={cut.source} animation={animation} whole={cut.whole_picture} />);
     }
 
     // No source, no type — render as text card with cut id as fallback

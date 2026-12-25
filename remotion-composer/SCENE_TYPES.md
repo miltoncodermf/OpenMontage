@@ -38,7 +38,7 @@ All five take one `evidence` object, built from the asset record by `lib/evidenc
 | `quote_card` | One quotation, word by word (also for a right of reply) | `quote`, `label` |
 | `social_post` | A post re-set as a card | `quote`, `author`, `label` |
 
-Optional: `highlightAt` (seconds), `zoom`, `handle`. Any `sourced_image` or `sourced_clip` cut shows `sourceLabel` in the same place.
+Optional: `highlightAt` (seconds), `zoom`, `handle`. Any `sourced_image` or `sourced_clip` cut shows `sourceLabel` in the same place. With `whole_picture: true` it is shown at full width over a blurred copy of itself, for upright videos where the sides matter.
 
 ### App scenes (imitation screens with a camera operator)
 
@@ -76,7 +76,7 @@ End on the receipt: the last `focus` holds the key line or result until the scen
 |---|---|
 | `map` | `centerLon` (180 for the Pacific), `views[{at, lon, lat, zoom}]`, `areas[{bounds: [w, s, e, n], tone, at, label, until, to{bounds, at, seconds}}]`, `arrows[{from, to, at, label, until, weak}]`, `countries[{name, tone, at, label}]`, `points[{lon, lat, label, at}]` |
 | `globe` | A real 3D Earth (`@remotion/three`). `views`, `arrows` as for the map (zoom 0.7 to 2.2); `areas` colour the water, or part of one country with `within`; `countries[{name, tone, at, label, lon, lat}]`; `names: false` hides the continent names. Use it, not `map`, whenever viewers must recognise where they are |
-| `ocean_section` | 3D slice of an ocean: `west`, `east`, `warm[{at, x, width, seconds}]` (x from -1 to 1; cloud and rain follow it), `marks[{kind, at, until, label}]` with kind `warm`, `winds`, `rise`, `cloud`, `rain`, `cold`, `fish`, `dry_west`, `wet_east`, `views[{at, x, zoom}]` |
+| `ocean_section` | 3D slice of an ocean: `west`, `east`, `warm[{at, x, width, seconds}]` (x from -1 to 1; cloud and rain follow it), `marks[{kind, at, until, label}]` with kind `warm`, `winds`, `rise`, `cloud`, `rain`, `cold`, `fish`, `dry_west`, `wet_east`, `views[{at, x, zoom}]` (wide videos only: an upright one always shows both sides) |
 | `line_chart` | `title`, `unit`, `yMin`, `yMax`, `yTicks`, `xTicks[[x, text]]`, `series[{name, points, at, seconds, tone, quiet}]`, `threshold{y, label, at}`, `marks[{x, y, label, at}]` |
 | `bar_chart` | `title`, `unit`, `decimals`, `bars[{label, value, at, tone}]` (from zero) |
 | `big_number` | `value`, `from`, `decimals`, `prefix`, `suffix`, `label`, `at`, `seconds`, `compare{text, at}` |

@@ -44,7 +44,7 @@ const Title: React.FC<{ text: string; heading: string }> = ({ text, heading }) =
 
 const LineChart: React.FC<Skin & { content: LineChartContent }> = ({ content: c, accent, heading }) => {
   const { u, W, H, tall, go, drift } = useScene();
-  const [L, R, T, B] = tall ? [150 * u, W - 190 * u, 440 * u, H - 720 * u] : [190 * u, W - 330 * u, 230 * u, H - 290 * u];
+  const [L, R, T, B] = tall ? [150 * u, W - 190 * u, 440 * u, H - 600 * u] : [190 * u, W - 330 * u, 230 * u, H - 290 * u];
   const xs = c.series.flatMap((s) => s.points.map((p) => p[0]));
   const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
   const X = (x: number) => L + ((x - x0) / (x1 - x0)) * (R - L);
@@ -115,7 +115,7 @@ const LineChart: React.FC<Skin & { content: LineChartContent }> = ({ content: c,
 const BarChart: React.FC<Skin & { content: BarChartContent }> = ({ content: c, accent, heading }) => {
   const { u, H, W, tall, go, drift } = useScene();
   const top = Math.max(...c.bars.map((b) => b.value));
-  const row = tall ? Math.min(210 * u, (H - 1050 * u) / c.bars.length) : Math.min(150 * u, (H - 450 * u) / c.bars.length);
+  const row = tall ? Math.min(210 * u, (H - 930 * u) / c.bars.length) : Math.min(150 * u, (H - 450 * u) / c.bars.length);
   const bar = tall ? row * 0.42 : row * 0.62;
   return (
     <Paper accent={accent}>
@@ -145,7 +145,7 @@ const BigNumber: React.FC<Skin & { content: BigNumberContent }> = ({ content: c,
   return (
     <AbsoluteFill style={{ background: accent, overflow: "hidden" }}>
       <AbsoluteFill style={{ background: "linear-gradient(115deg, rgba(10,14,24,0.18), rgba(10,14,24,0.5))" }} />
-      <AbsoluteFill style={{ justifyContent: "center", padding: `0 ${side}px ${(tall ? 420 : 70) * u}px`, transform: `scale(${drift})`, transformOrigin: "0 50%", color: "#FFFFFF" }}>
+      <AbsoluteFill style={{ justifyContent: "center", padding: `0 ${side}px ${(tall ? 330 : 70) * u}px`, transform: `scale(${drift})`, transformOrigin: "0 50%", color: "#FFFFFF" }}>
         <div style={{ fontFamily: heading, fontWeight: 800, fontSize: tall ? Math.min(430 * u, ((W - 2 * side) * 0.95) / emWidth(final)) : Math.min(430, 3000 / final.length) * u, lineHeight: 0.95, letterSpacing: "-0.03em", fontVariantNumeric: "tabular-nums" }}>{digits}</div>
         <div style={{ fontFamily: BODY, fontWeight: 700, fontSize: 58 * u, lineHeight: 1.2, marginTop: 34 * u, maxWidth: 1500 * u }}>{c.label}</div>
         {c.compare && <div style={{ fontFamily: BODY, fontWeight: 600, fontSize: 46 * u, marginTop: 30 * u, opacity: go(c.compare.at), transform: `translateX(${(1 - go(c.compare.at)) * -40 * u}px)` }}>{c.compare.text}</div>}
@@ -163,7 +163,7 @@ const Scale: React.FC<Skin & { content: ScaleContent }> = ({ content: c, accent,
   return (
     <Paper accent={accent}>
       <Title text={c.title} heading={heading} />
-      <div style={{ position: "absolute", left: 0, right: 0, top: 200 * u, bottom: (tall ? 820 : 235) * u, display: "flex", justifyContent: "center", alignItems: "flex-end", gap, transform: `scale(${drift})` }}>
+      <div style={{ position: "absolute", left: 0, right: 0, top: 200 * u, bottom: (tall ? 700 : 235) * u, display: "flex", justifyContent: "center", alignItems: "flex-end", gap, transform: `scale(${drift})` }}>
         {c.items.map((item, i) => {
           const d = root[i] * unit;
           return (
@@ -206,7 +206,7 @@ const Roadmap: React.FC<Skin & { content: RoadmapContent }> = ({ content: c, acc
   const [L, R, Y] = [210 * u, W - 210 * u, 520 * u];
   const X = (i: number) => (n === 1 ? (L + R) / 2 : L + ((R - L) * i) / (n - 1));
   if (tall) {
-    const [top, gap] = [470 * u, Math.min(210 * u, (H - 1200 * u) / Math.max(1, n - 1))];
+    const [top, gap] = [470 * u, Math.min(210 * u, (H - 1080 * u) / Math.max(1, n - 1))];
     const y = (i: number) => top + gap * i;
     const head = y(Math.max(0, c.current - 2)) + (y(c.current - 1) - y(Math.max(0, c.current - 2))) * go(c.at, 0.9);
     return (
@@ -269,7 +269,7 @@ const Claim: React.FC<Skin & { content: ClaimContent }> = ({ content: c, accent,
   return (
     <Paper accent={accent}>
       <AbsoluteFill style={{ background: s.colour, clipPath: `inset(0 ${(1 - p) * 100}% 0 0)`, opacity: 0.13 }} />
-      <AbsoluteFill style={{ padding: tall ? `0 ${70 * u}px ${420 * u}px` : `0 ${130 * u}px ${70 * u}px`, justifyContent: "center", transform: `scale(${drift})`, transformOrigin: "0 50%" }}>
+      <AbsoluteFill style={{ padding: tall ? `0 ${70 * u}px ${330 * u}px` : `0 ${130 * u}px ${70 * u}px`, justifyContent: "center", transform: `scale(${drift})`, transformOrigin: "0 50%" }}>
         <div style={{ fontFamily: heading, fontWeight: 800, fontSize: (c.claim.length > 70 ? 78 : 100) * u, lineHeight: 1.12, color: INK }}>{c.claim}</div>
         <div style={{ display: "flex", flexDirection: tall ? "column" : "row", alignItems: tall ? "flex-start" : "center", gap: 30 * u, marginTop: 54 * u, minHeight: 130 * u, opacity: p, transform: `scale(${0.8 + 0.2 * pop(c.at)})`, transformOrigin: "0 50%" }}>
           <div style={{ background: s.colour, color: "#FFFFFF", borderRadius: 20 * u, padding: `${20 * u}px ${44 * u}px`, fontFamily: BODY, fontWeight: 800, fontSize: 66 * u, whiteSpace: "nowrap" }}>{s.mark} {words(s.word)}</div>
@@ -315,7 +315,7 @@ const CauseChain: React.FC<Skin & { content: CauseChainContent }> = ({ content: 
   const { u, W, H, t, tall, go, pop } = useScene();
   const n = c.steps.length;
   const gap = (tall ? 80 : 90) * u;
-  const [top, bottom] = tall ? [440 * u, H - 760 * u] : [300 * u, H - 420 * u];
+  const [top, bottom] = tall ? [440 * u, H - 640 * u] : [300 * u, H - 420 * u];
   const w = tall ? W - 300 * u : (W - 200 * u - gap * (n - 1)) / n;
   const h = tall ? Math.min(210 * u, (bottom - top - gap * (n - 1)) / n) : bottom - top;
   const box = (i: number) => (tall ? { x: 80 * u, y: top + i * (h + gap) } : { x: 100 * u + i * (w + gap), y: top });
