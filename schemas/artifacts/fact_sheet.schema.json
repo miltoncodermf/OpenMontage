@@ -102,6 +102,7 @@
               }
             ]
           },
+          "outlet": { "type": "string", "description": "Who publishes the source, as the end card should name it" },
           "source_url": {
             "type": "string"
           },

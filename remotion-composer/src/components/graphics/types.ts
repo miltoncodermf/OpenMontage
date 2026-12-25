@@ -80,6 +80,10 @@ export interface StatusBoardContent { asOf: string; known: { text: string; at: n
 /** Science: each step causes the next. `loopAt`: the last one feeds the first again. */
 export interface CauseChainContent { title?: string; steps: { text: string; at: number }[]; loopAt?: number }
 
+/** Closing screen, filled by lib/end_card.py. `by` names the maker and is never translated. */
+export interface CreditRow { name: string; by?: string; detail?: string; picture?: { src: string; seconds: number } }
+export interface CreditsContent { sections: { kind: "sources" | "media"; rows: CreditRow[] }[]; note?: string }
+
 export type GraphicSpec = {
   source?: string;
   /** Set by lib/thumbnails.py only: the video itself shows the source. */
@@ -97,4 +101,5 @@ export type GraphicSpec = {
   | { template: "chapter"; content: ChapterContent }
   | { template: "roadmap"; content: RoadmapContent }
   | { template: "claim"; content: ClaimContent }
+  | { template: "credits"; content: CreditsContent }
 );

@@ -70,7 +70,7 @@ End on the receipt: the last `focus` holds the key line or result until the scen
 
 ### Motion graphics
 
-`type: "graphic_scene"` with `graphic: {template, content, source}`. Every `at` is in seconds from the start of the scene. `source` is printed on screen and required for everything but `chapter` and `roadmap`. All templates also have an upright layout. `lib/graphic_scene.graphic_problems(graphic, duration)` must return `[]`. `tone` is `warm`, `cool`, `wet`, `dry` or `accent`. Types: `src/components/graphics/types.ts`. The bottom fifth of the frame is kept free for captions and the source line.
+`type: "graphic_scene"` with `graphic: {template, content, source}`. Every `at` is in seconds from the start of the scene. `source` is printed on screen and required for everything but `chapter`, `roadmap` and `credits`. All templates also have an upright layout. `lib/graphic_scene.graphic_problems(graphic, duration)` must return `[]`. `tone` is `warm`, `cool`, `wet`, `dry` or `accent`. Types: `src/components/graphics/types.ts`. The bottom fifth of the frame is kept free for captions and the source line.
 
 | `template` | `content` |
 |---|---|
@@ -86,6 +86,7 @@ End on the receipt: the last `focus` holds the key line or result until the scen
 | `claim` | `claim`, `status` (`confirmed`, `likely`, `disputed`, `false`), `at`, `reason` |
 | `status_board` | News: `asOf` (date), `known[{text, at}]`, `unknown[{text, at}]`, 1 to 3 lines each |
 | `cause_chain` | Science: `title`, `steps[{text, at}]` (3 to 5), `loopAt` when the last step feeds the first |
+| `credits` | Closing screen with every source and clip credit. Not written by hand: `lib/end_card.py` builds it from the scenes, the asset manifest and the fact sheet |
 
 ---
 
