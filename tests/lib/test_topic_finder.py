@@ -65,8 +65,11 @@ def test_one_event_from_two_outlets_is_one_candidate_and_comes_first():
 
 def test_a_long_feed_does_not_bury_the_others():
     names = "alpha beta gamma delta epsilon zeta eta theta iota kappa".split()
-    found = tf.candidates([story(f"{n} robot", "arXiv") for n in names], CONFIG, NOW)
-    assert len(found) == CONFIG["max_from_one_outlet"]
+    found = tf.candidates([story(f"{n} robot", outlet) for n in names for outlet in ("NASA", "arXiv")], CONFIG, NOW)
+    outlets = [o for c in found for o in c["outlets"] if len(c["outlets"]) == 1]
+    assert outlets.count("NASA") <= CONFIG["max_from_one_outlet"] and outlets.count("arXiv") <= 2
+    alone = tf.candidates([story(f"{n} robot", "arXiv") for n in names], CONFIG, NOW)
+    assert len(alone) == 2
 
 
 def test_what_people_look_up_lifts_a_story():
@@ -78,7 +81,7 @@ def test_what_people_look_up_lifts_a_story():
 def test_a_good_list_passes_and_renders():
     assert tf.topic_problems([topic()], now=NOW) == []
     page = tf.render_list([topic(check_first="the date")], date(2026, 12, 25), ["ESA"])
-    assert "week of 25 December 2026" in page and "[NASA](https://www.nasa.gov/a), 2026-12-24 (primary)" in page and "ESA" in page
+    assert "topics, 25 December 2026" in page and "[NASA](https://www.nasa.gov/a), 2026-12-24 (primary)" in page and "ESA" in page
 
 
 OLD = [{"name": "NASA", "url": "https://nasa.gov/a", "published": "2026-11-01", "type": "primary"},
@@ -109,7 +112,7 @@ def test_tool_reports_silent_feeds_and_reuses_an_earlier_read(tmp_path, monkeypa
     now = datetime.now(timezone.utc)
     feed = RSS.replace(b"Thu, 24 Dec 2026 10:00:00 +0000", now.isoformat().encode())
     sources = [{"name": n, "outlet": n, "type": "primary", "url": f"https://{n}"} for n in ("good", "bad")]
-    monkeypatch.setattr(tool, "load_config", lambda: {**CONFIG, "sources": sources})
+    monkeypatch.setattr(tool, "load_config", lambda: {**CONFIG, "sources": sources, "wide_topics_min": 0})
     down = {"https://bad"}
 
     def fetch(url):
@@ -129,3 +132,26 @@ def test_tool_reports_silent_feeds_and_reuses_an_earlier_read(tmp_path, monkeypa
     (tmp_path / "topics-2020-01-01.json").write_text(json.dumps({"topics": [{"subject": "Space station"}]}))
     again = tool.TopicFinder().execute({"output_dir": str(tmp_path), "action": "write", "topics": [topic(sources=fresh)]})
     assert not again.success and "already covered" in again.error
+
+
+def test_wide_topics_need_a_number_of_people_but_no_fresh_source():
+    wide = topic(kind="wide", sources=OLD, who_it_touches="2.1 billion people")
+    assert tf.topic_problems([wide], now=NOW, wide_min=1) == []
+    assert any("how many people" in p for p in tf.topic_problems([{**wide, "who_it_touches": "everyone"}], now=NOW))
+    assert any("wide topics" in p for p in tf.topic_problems([topic()], now=NOW, wide_min=1))
+    assert "2.1 billion" in tf.render_list([wide], NOW.date())
+
+
+def test_themes_take_turns():
+    assert tf.open_themes(["a", "b", "c"], ["a"]) == ["b", "c"]
+    assert tf.open_themes(["a", "b", "c"], ["a", "b", "c"]) == ["a", "b"]
+
+
+def test_google_trends_and_what_people_look_up():
+    raw = b"""<rss xmlns:ht="https://trends.google.com/trending/rss"><channel><item><title>solar storm</title><ht:approx_traffic>2,000+</ht:approx_traffic>
+<link>https://trends.google.com/same</link><pubDate>Fri, 25 Dec 2026 10:00:00 +0000</pubDate><ht:news_item><ht:news_item_title>Aurora tonight</ht:news_item_title>
+<ht:news_item_url>https://n.org/1</ht:news_item_url></ht:news_item></item></channel></rss>"""
+    source = {"name": "Trends", "outlet": "Google Trends", "type": "interest", "format": "google_trends", "url": "https://t"}
+    found = tf.read_source(source, lambda url: raw, NOW)
+    assert (found[0]["url"], found[0]["views"]) == ("https://n.org/1", 2000)
+    assert tf.looked_up(found, NOW) == {"Trends": ["solar storm (Aurora tonight)"]}

@@ -1,4 +1,4 @@
-"""Weekly topic finder: read open feeds, group the stories, and check the list the agent writes from them.
+"""Topic finder: read open feeds, group the stories, and check the list the agent writes from them.
 
 Code collects and counts (how recent, how many outlets, is there a primary source). Which story makes a good video is the
 agent's judgement: it picks from the candidates, confirms each with a second source and writes the entries that
@@ -115,7 +115,22 @@ def read_hackernews(raw: bytes, fetch: Callable[[str], bytes], top: int = 30) ->
     return [_story(i["title"], i.get("url") or f"https://news.ycombinator.com/item?id={i['id']}", _epoch(i["time"])) for i in items if i.get("title")]
 
 
-PARSERS = {"feed": parse_feed, "usgs": parse_usgs, "huggingface": parse_huggingface, "wikipedia_views": parse_wikipedia_views}
+def parse_google_trends(raw: bytes) -> list[dict[str, Any]]:
+    """Every search has the same link in this feed, so the first news story about it is used instead."""
+    if b"<!ENTITY" in raw:
+        raise ValueError("feed declares entities, refused")
+    out = []
+    for node in ET.fromstring(raw).iter("item"):
+        part = {}
+        for child in node.iter():
+            part.setdefault(child.tag.rpartition("}")[2], child.text)
+        out.append(_story(part.get("title"), part.get("news_item_url"), when(part.get("pubDate")), part.get("news_item_title"),
+                          re.sub(r"\D", "", part.get("approx_traffic") or "")))
+    return out
+
+
+PARSERS = {"feed": parse_feed, "usgs": parse_usgs, "huggingface": parse_huggingface, "wikipedia_views": parse_wikipedia_views,
+           "google_trends": parse_google_trends}
 
 
 def read_source(source: dict[str, Any], fetch: Callable[[str], bytes], now: datetime) -> list[dict[str, Any]]:
@@ -193,13 +208,33 @@ def candidates(stories: list[dict[str, Any]], config: dict[str, Any], now: datet
                                    "published": s["published"].isoformat(), "summary": s["summary"][:300]} for s in members]})
     found.sort(key=lambda c: -c["score"])
     # A feed that lists fifty papers a day must not bury the others.
-    room, kept = Counter(), []
+    room, kept, most = Counter(), [], {s["outlet"]: s["max_listed"] for s in config["sources"] if "max_listed" in s}
     for c in found:
         room[c["outlets"][0]] += len(c["outlets"]) == 1
-        if len(c["outlets"]) > 1 or room[c["outlets"][0]] <= config["max_from_one_outlet"]:
+        if len(c["outlets"]) > 1 or room[c["outlets"][0]] <= most.get(c["outlets"][0], config["max_from_one_outlet"]):
             kept.append(c)
     found = kept
     return [{"id": f"c{i}", **c} for i, c in enumerate(found, 1)]
+
+
+def looked_up(stories: list[dict[str, Any]], now: datetime, per_source: int = 12) -> dict[str, list[str]]:
+    """What people search and read now, by source in the source's own order. Leads only: none of it is a source."""
+    found: dict[str, list[str]] = {}
+    for s in stories:
+        if s["type"] == "interest" and s["published"] and now - s["published"] <= timedelta(days=4):
+            row = found.setdefault(s["source"], [])
+            if len(row) < per_source:
+                row.append(f"{s['title']} ({s['summary'][:80]})" if s["outlet"] == "Google Trends" and s["summary"] else s["title"])
+    return found
+
+
+def open_themes(themes: list[str], used: list[str]) -> list[str]:
+    """Themes that have not had their turn. ``used`` is in order, so a new round starts once every theme was used."""
+    turn: set[str] = set()
+    for t in used:
+        if t in themes:
+            turn = {t} if turn | {t} == set(themes) else turn | {t}
+    return [t for t in themes if t not in turn]
 
 
 def _names(title_words: set[str], interest: dict[str, Any]) -> bool:
@@ -210,9 +245,14 @@ def _names(title_words: set[str], interest: dict[str, Any]) -> bool:
 
 # --------------------------------------------------------------------------- the list the agent writes
 
-def topic_problems(topics: list[dict[str, Any]], *, now: datetime, window_days: int = 7, earlier: list[str] | None = None) -> list[str]:
-    """What is wrong with the weekly list; ``[]`` means it can be shown. ``earlier``: subjects of past lists and videos."""
+def topic_problems(topics: list[dict[str, Any]], *, now: datetime, window_days: int = 7, earlier: list[str] | None = None,
+                   wide_min: int = 0) -> list[str]:
+    """What is wrong with the weekly list; ``[]`` means it can be shown. ``earlier``: subjects of past lists and videos.
+
+    A topic with ``kind: wide`` is not in the news: it needs no fresh source, but ``who_it_touches`` with a number."""
     problems = [] if topics else ["the list is empty"]
+    if topics and (wide := sum(t.get("kind") == "wide" for t in topics)) < wide_min:
+        problems.append(f"only {wide} wide topics, the list needs {wide_min}")
     past, seen = {" ".join(words(e)): e for e in earlier or []}, set()
     for i, t in enumerate(topics, 1):
         name = t.get("subject") or f"topic {i}"
@@ -221,6 +261,10 @@ def topic_problems(topics: list[dict[str, Any]], *, now: datetime, window_days: 
             continue
         if t.get("mode") not in ("news", "science"):
             problems.append(f"{name}: mode must be news or science")
+        if t.get("kind", "trending") not in ("trending", "wide"):
+            problems.append(f"{name}: kind must be trending or wide")
+        if t.get("kind") == "wide" and not re.search(r"\d", str(t.get("who_it_touches") or "")):
+            problems.append(f"{name}: a wide topic says in who_it_touches how many people, with a number")
         if name.lower() not in t["title"].lower():
             problems.append(f"{name}: the title does not name the subject")
         key = " ".join(words(name))
@@ -242,21 +286,23 @@ def topic_problems(topics: list[dict[str, Any]], *, now: datetime, window_days: 
             problems.append(f"{name}: needs two independent sources")
         newest = max((when(s["published"]) for s in sources), default=None)
         coming = when(t.get("event_date"))
-        if newest and now - newest > timedelta(days=window_days + 1) and not (coming and -timedelta(days=1) <= coming - now <= timedelta(days=21)):
+        if t.get("kind") != "wide" and newest and now - newest > timedelta(days=window_days + 1) and not (coming and -timedelta(days=1) <= coming - now <= timedelta(days=21)):
             problems.append(f"{name}: newest source is {(now - newest).days} days old and no event_date in the next three weeks")
     return problems
 
 
-def render_list(topics: list[dict[str, Any]], week_of: date, not_read: list[str] | None = None) -> str:
-    out = [f"# Video topics, week of {week_of.day} {week_of:%B %Y}", ""]
+def render_list(topics: list[dict[str, Any]], day: date, not_read: list[str] | None = None) -> str:
+    out = [f"# Video topics, {day.day} {day:%B %Y}", ""]
     for i, t in enumerate(topics, 1):
         out += [f"## {i}. {t['title']}", "", f"**Question it answers:** {t['question']}", "", f"**Why now:** {t['why_now']}", ""]
+        if t.get("who_it_touches"):
+            out += [f"**Who it touches:** {t['who_it_touches']}", ""]
         if t.get("what_changed"):
             out += [f"**New since last time:** {t['what_changed']}", ""]
         out += [f"**Why it makes a good video:** {t['why_it_works']}", "", f"**What we can show:** {t['visuals']}", ""]
         if t.get("check_first"):
             out += [f"**Check before writing:** {t['check_first']}", ""]
-        out += [f"**Format:** {t['mode']}", "", "**Sources:**", ""]
+        out += [f"**Format:** {t['mode']}, {'relevant to many people' if t.get('kind') == 'wide' else 'trending'}", "", "**Sources:**", ""]
         out += [f"- [{s['name']}]({s['url']}), {when(s['published']):%Y-%m-%d}{' (primary)' if s['type'] == 'primary' else ''}" for s in t["sources"]] + [""]
     if not_read:
         out += [f"_Feeds that did not answer this time: {', '.join(not_read)}._", ""]

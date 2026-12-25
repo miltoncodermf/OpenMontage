@@ -1,4 +1,4 @@
-"""Weekly list of timely science and news topics, each with its main public sources. No key, no model call.
+"""List of video topics, trending ones and ones that matter to very many people, each with its main public sources. No key, no model call.
 
 ``gather`` reads the feeds in ``config/topic_sources.yaml`` and ranks the grouped stories. The agent picks from them, confirms
 each with a second source, and passes its entries to ``write``, which refuses a weak list (``lib/topic_finder.py``).
@@ -9,11 +9,11 @@ from __future__ import annotations
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from lib.topic_finder import MAX_BYTES, candidates, load_config, read_source, render_list, topic_problems, when
+from lib.topic_finder import MAX_BYTES, candidates, load_config, looked_up, open_themes, read_source, render_list, topic_problems, when
 from tools.base_tool import (
     BaseTool,
     Determinism,
@@ -49,10 +49,10 @@ def fetch(url: str) -> bytes:
     raise AssertionError("unreachable")
 
 
-def earlier_subjects(folder: Path, today: str) -> list[str]:
-    """Subjects of the lists written on other days to the same folder."""
-    lists = [p for p in sorted(folder.glob("topics-*.json")) if p.stem != f"topics-{today}"]
-    return [t["subject"] for p in lists for t in json.loads(p.read_text(encoding="utf-8"))["topics"]]
+def earlier_topics(folder: Path, run: str = "") -> list[dict[str, Any]]:
+    """Topics of the lists in this folder, oldest first, without the list of ``run`` (which may be written again)."""
+    lists = [p for p in sorted(folder.glob("topics-*.json")) if p.stem != f"topics-{run}"]
+    return [t for p in lists for t in json.loads(p.read_text(encoding="utf-8"))["topics"]]
 
 
 class TopicFinder(BaseTool):
@@ -77,7 +77,7 @@ class TopicFinder(BaseTool):
         "type": "object",
         "required": ["output_dir"],
         "properties": {
-            "output_dir": {"type": "string", "description": "Use the same folder every week: subjects of earlier lists are not offered twice."},
+            "output_dir": {"type": "string", "description": "Use the same folder every time: subjects of earlier lists are not offered twice."},
             "action": {"type": "string", "enum": ["gather", "write"], "default": "gather"},
             "limit": {"type": "integer", "default": 40, "minimum": 1, "maximum": 200, "description": "For gather: candidates returned."},
             "covered": {"type": "array", "items": {"type": "string"}, "description": "For write: subjects of videos already made."},
@@ -95,6 +95,10 @@ class TopicFinder(BaseTool):
                         "why_it_works": {"type": "string"},
                         "visuals": {"type": "string"},
                         "mode": {"type": "string", "enum": ["news", "science"]},
+                        "kind": {"type": "string", "enum": ["trending", "wide"], "default": "trending",
+                                 "description": "wide: not in the news, but about something a very large number of people live with."},
+                        "who_it_touches": {"type": "string", "description": "For wide: how many people, with a number from a source."},
+                        "theme": {"type": "string", "description": "For wide: the theme from gather that it came from."},
                         "event_date": {"type": "string", "description": "Date of a coming event that makes an older story timely."},
                         "what_changed": {"type": "string", "description": "Needed when the subject was covered before."},
                         "check_first": {"type": "string", "description": "What is still unsure."},
@@ -111,7 +115,7 @@ class TopicFinder(BaseTool):
     }
     resource_profile = ResourceProfile(cpu_cores=1, ram_mb=256, vram_mb=0, disk_mb=5, network_required=True)
     retry_policy = RetryPolicy(max_retries=0)
-    side_effects = ["writes feeds.json, candidates.json, topics-<date>.json and topics-<date>.md to <output_dir>"]
+    side_effects = ["writes feeds.json, candidates.json, topics-<date-time>.json and topics-<date-time>.md to <output_dir>"]
     user_visible_verification = ["Open every source link of the list and check that it says what the entry says"]
 
     def estimate_cost(self, inputs: dict[str, Any]) -> float:
@@ -154,21 +158,24 @@ class TopicFinder(BaseTool):
         path = out_dir / "candidates.json"
         path.write_text(json.dumps({"gathered_at": now.isoformat(), "stories_read": len(stories), "not_read": failed, "candidates": found},
                                    indent=1, ensure_ascii=False), encoding="utf-8")
+        used = [t["theme"] for t in earlier_topics(out_dir) if t.get("theme")]
         return ToolResult(success=bool(found), error=None if found else "no story in the window; see data.not_read",
-                          data={"candidates": found[: int(inputs.get("limit") or 40)], "candidates_total": len(found), "stories_read": len(stories),
+                          data={"looked_up": looked_up(stories, now), "open_themes": open_themes(config["wide_themes"], used),
+                                "already_listed": [t["subject"] for t in earlier_topics(out_dir)],
+                                "candidates": found[: int(inputs.get("limit") or 40)], "candidates_total": len(found), "stories_read": len(stories),
                                 "sources_read": len(answers) - len(failed), "not_read": failed, "from_earlier_read": reused}, artifacts=[str(path)])
 
     def _write(self, inputs: dict[str, Any], out_dir: Path, now: datetime) -> ToolResult:
-        topics, today = inputs.get("topics") or [], f"{now:%Y-%m-%d}"
-        problems = topic_problems(topics, now=now, window_days=load_config()["window_days"],
-                                  earlier=[*(inputs.get("covered") or []), *earlier_subjects(out_dir, today)])
+        topics, config, gathered = inputs.get("topics") or [], load_config(), out_dir / "candidates.json"
+        last = json.loads(gathered.read_text(encoding="utf-8")) if gathered.is_file() else {}
+        # A list belongs to the feeds it was made from: writing it again replaces it, a later gather starts a new one.
+        fresh = bool(last) and now - when(last["gathered_at"]) < timedelta(hours=6)
+        run = f"{when(last['gathered_at']) if fresh else now:%Y-%m-%d-%H%M}"
+        problems = topic_problems(topics, now=now, window_days=config["window_days"], wide_min=config["wide_topics_min"],
+                                  earlier=[*(inputs.get("covered") or []), *(t["subject"] for t in earlier_topics(out_dir, run))])
         if problems:
             return ToolResult(success=False, error="; ".join(problems), data={"problems": problems})
-        gathered = out_dir / "candidates.json"
-        last = json.loads(gathered.read_text(encoding="utf-8")) if gathered.is_file() else {}
-        # Only the feeds of this week's run belong in this week's list.
-        not_read = list(last["not_read"]) if last and (now - when(last["gathered_at"])).days < 1 else []
-        data, page = out_dir / f"topics-{today}.json", out_dir / f"topics-{today}.md"
+        data, page = out_dir / f"topics-{run}.json", out_dir / f"topics-{run}.md"
         data.write_text(json.dumps({"written_at": now.isoformat(), "topics": topics}, indent=1, ensure_ascii=False), encoding="utf-8")
-        page.write_text(render_list(topics, now.date(), not_read), encoding="utf-8")
+        page.write_text(render_list(topics, now.date(), list(last["not_read"]) if fresh else []), encoding="utf-8")
         return ToolResult(success=True, data={"topics": len(topics), "list": str(page)}, artifacts=[str(page), str(data)])
