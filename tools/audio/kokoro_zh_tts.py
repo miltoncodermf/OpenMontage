@@ -72,13 +72,15 @@ class KokoroZhTTS(BaseTool):
         try:
             import soundfile as sf
 
+            from lib.pronunciation import spoken
+
             if KokoroZhTTS._loaded is None:
                 from kokoro_onnx import Kokoro
                 from misaki import zh
 
                 KokoroZhTTS._loaded = (Kokoro(str(model_dir() / MODEL), str(model_dir() / VOICES), vocab_config=str(VOCAB)), zh.ZHG2P(version="1.1"))
             speaker, reader = KokoroZhTTS._loaded
-            sounds, _ = reader(inputs["text"])
+            sounds, _ = reader(spoken(inputs["text"], "chinese")[0])
             audio, rate = speaker.create(sounds, voice=inputs.get("voice") or "zm_010", speed=float(inputs.get("speed") or 1.0), is_phonemes=True)
             out = Path(inputs["output_path"])
             out.parent.mkdir(parents=True, exist_ok=True)

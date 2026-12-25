@@ -15,6 +15,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from lib.pronunciation import as_written
+
 POLISH_CHAIN = {
     "name": "om-voice-polish-v1",
     "ffmpeg_filter": (
@@ -427,7 +429,7 @@ def asr_coverage(wav: Path, text: str, model_size: str = "base") -> dict[str, An
 
     y, _ = librosa.load(str(wav), sr=16000)  # decode with librosa (PyAV in some builds rejects faster-whisper's open() kwargs)
     segs, _ = _whisper(model_size).transcribe(y, language="en")
-    heard, target = _words(" ".join(s.text for s in segs)), _words(text)
+    heard, target = _words(as_written(" ".join(s.text for s in segs), text)), _words(text)
     sm = difflib.SequenceMatcher(a=target, b=heard, autojunk=False)
     matched = sum(b.size for b in sm.get_matching_blocks())
     return {"coverage": round(matched / max(1, len(target)), 3), "heard": " ".join(heard)}

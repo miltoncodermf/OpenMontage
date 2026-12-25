@@ -43,6 +43,7 @@ class VoxCPMTTS(BaseTool):
         "properties": {
             "text": {"type": "string"},
             "output_path": {"type": "string", "description": "A .wav file."},
+            "pronunciations": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Respellings for this script only, {written: said}. config/pronunciation.yaml is always applied."},
             "voice": {"type": "string", "description": "A new voice in words, in Chinese: age, register, manner, pace. For the first passage only."},
             "reference_path": {"type": "string", "description": "An earlier recording made with `voice`, so that later passages keep the same narrator. Leave `voice` out then."},
             "pace": {"type": "number", "minimum": 0.8, "maximum": 1.1, "default": 1.0, "description": "Below 1 slows the finished recording without changing its pitch. The model hurries; 0.9 suits a documentary."},
@@ -51,7 +52,7 @@ class VoxCPMTTS(BaseTool):
     }
     resource_profile = ResourceProfile(cpu_cores=4, ram_mb=8000, vram_mb=0, disk_mb=5000, network_required=False)
     retry_policy = RetryPolicy(max_retries=0)
-    idempotency_key_fields = ["text", "voice", "reference_path", "pace", "seed"]
+    idempotency_key_fields = ["text", "voice", "reference_path", "pace", "seed", "pronunciations"]
     side_effects = ["writes a WAV file to output_path"]
     user_visible_verification = ["Listen for wrong readings and for a voice that changes between passages"]
     _model: Any = None
@@ -68,6 +69,8 @@ class VoxCPMTTS(BaseTool):
         import soundfile as sf
         import torch
 
+        from lib.pronunciation import spoken
+
         started, seed = time.time(), int(inputs.get("seed", 7))
         reference = inputs.get("reference_path")
         if reference and not Path(reference).is_file():
@@ -80,9 +83,10 @@ class VoxCPMTTS(BaseTool):
 
                 VoxCPMTTS._model = VoxCPM.from_pretrained(os.environ.get("VOXCPM_MODEL") or MODEL, load_denoiser=False, optimize=False)
             torch.manual_seed(seed)
+            said, names = spoken(str(inputs["text"]), "chinese", inputs.get("pronunciations"))
             text = f"({inputs['voice']})" if inputs.get("voice") else ""
             wave = VoxCPMTTS._model.generate(
-                text=text + str(inputs["text"]), cfg_value=2.0, inference_timesteps=10, **({"reference_wav_path": str(reference)} if reference else {}))
+                text=text + said, cfg_value=2.0, inference_timesteps=10, **({"reference_wav_path": str(reference)} if reference else {}))
         except Exception as exc:
             return ToolResult(success=False, error=f"VoxCPM2 failed: {exc}")
         rate = VoxCPMTTS._model.tts_model.sample_rate
@@ -96,5 +100,5 @@ class VoxCPMTTS(BaseTool):
             if done.returncode:
                 return ToolResult(success=False, error=f"ffmpeg could not change the pace: {done.stderr[-300:]}")
             paced.replace(out)
-        return ToolResult(success=True, data={"provider": self.provider, "output": str(out), "audio_duration_seconds": round(len(wave) / rate / pace, 2)},
+        return ToolResult(success=True, data={"provider": self.provider, "output": str(out), "audio_duration_seconds": round(len(wave) / rate / pace, 2), "pronunciations": names},
                           artifacts=[str(out)], seed=seed, model=MODEL, duration_seconds=round(time.time() - started, 2))

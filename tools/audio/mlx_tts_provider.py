@@ -14,6 +14,7 @@ from typing import Any, Optional
 import numpy as np
 import soundfile as sf
 
+from lib.pronunciation import spoken
 from tools.base_tool import (
     BaseTool,
     Determinism,
@@ -93,6 +94,7 @@ class MlxTTSProvider(BaseTool):
                 "default": True,
                 "description": "Whether to allow fallback to Piper TTS if Kokoro MLX fails",
             },
+            "pronunciations": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Respellings for this script only, {written: said}. config/pronunciation.yaml is always applied."},
             "voice_profile": {
                 "type": "string",
                 "description": "Path to a locked voice_profile.json (topic-tutorial presenter voice). Synthesis is "
@@ -105,7 +107,7 @@ class MlxTTSProvider(BaseTool):
         cpu_cores=4, ram_mb=1024, vram_mb=0, disk_mb=350, network_required=False
     )
     retry_policy = RetryPolicy(max_retries=1, backoff_seconds=1.0)
-    idempotency_key_fields = ["text", "voice", "speed"]
+    idempotency_key_fields = ["text", "voice", "speed", "pronunciations"]
     side_effects = ["writes WAV audio to output_path"]
     user_visible_verification = [
         "Listen to generated audio for clarity, natural prosody, and absence of clipping",
@@ -180,10 +182,11 @@ class MlxTTSProvider(BaseTool):
 
         try:
             kokoro = self._get_kokoro()
+            said, names = spoken(text, "kokoro", inputs.get("pronunciations"))
             try:
-                res = kokoro.generate(text, voice=voice, speed=speed)
+                res = kokoro.generate(said, voice=voice, speed=speed)
             except TypeError:
-                res = kokoro.generate(text, voice=voice)
+                res = kokoro.generate(said, voice=voice)
 
             audio_data = np.asarray(res.audio, dtype=np.float32)
             if audio_data.size == 0:
@@ -205,6 +208,7 @@ class MlxTTSProvider(BaseTool):
                     "duration_s": duration_s,
                     "word_count": len(text.split()),
                     "timestamps": timestamps,
+                    "pronunciations": names,
                     "output": str(output_path),
                     "format": "wav",
                 },
@@ -246,7 +250,8 @@ class MlxTTSProvider(BaseTool):
         output_path.parent.mkdir(parents=True, exist_ok=True)
         try:
             kokoro = self._get_kokoro()
-            res = voice_lab.kokoro_synthesize(kokoro, text, prof["recipe"], seed=prof.get("seed", 1234))
+            said, names = spoken(text, "kokoro", inputs.get("pronunciations"))
+            res = voice_lab.kokoro_synthesize(kokoro, said, prof["recipe"], seed=prof.get("seed", 1234))
             audio = np.asarray(res.audio, dtype=np.float32)
             if audio.size == 0:
                 raise RuntimeError("empty audio")
@@ -265,7 +270,7 @@ class MlxTTSProvider(BaseTool):
                 "provider": "mlx", "model": f"kokoro-mlx/{prof.get('candidate_id', 'profile')}",
                 "sample_rate": int(info.samplerate), "duration_s": duration_s, "word_count": len(text.split()),
                 "timestamps": self._build_word_timestamps(text, duration_s, audio_path=output_path),
-                "output": str(output_path), "format": "wav", "voice_profile": str(prof_path),
+                "output": str(output_path), "format": "wav", "voice_profile": str(prof_path), "pronunciations": names,
                 "voice_profile_sha256": __import__("hashlib").sha256(prof_path.read_bytes()).hexdigest(),
             },
             artifacts=[str(output_path)], duration_seconds=round(time.time() - started, 2), cost_usd=0.0,
@@ -278,7 +283,7 @@ class MlxTTSProvider(BaseTool):
 
         output_path = Path(inputs.get("output_path", "narration.wav")).resolve()
         try:
-            rep = chatterbox_voice.synthesize_narration(prof_path, text, output_path)
+            rep = chatterbox_voice.synthesize_narration(prof_path, text, output_path, pronunciations=inputs.get("pronunciations"))
         except Exception as exc:  # noqa: BLE001 — never substitute another voice silently
             return ToolResult(success=False, error=f"chatterbox voice-profile synthesis failed (no fallback voice used): {exc}")
         info = sf.info(str(output_path))
