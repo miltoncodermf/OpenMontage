@@ -10,8 +10,9 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-TEMPLATES = ("map", "globe", "ocean_section", "line_chart", "bar_chart", "big_number", "scale", "chapter", "roadmap", "claim", "status_board", "cause_chain", "credits")
-NEEDS_SOURCE = {"status_board", "cause_chain", "map", "globe", "ocean_section", "line_chart", "bar_chart", "big_number", "scale", "claim"}
+TEMPLATES = ("map", "globe", "ocean_section", "line_chart", "bar_chart", "big_number", "scale", "chapter", "roadmap", "claim", "status_board", "cause_chain", "credits",
+             "cards", "print", "feed", "wall", "endings", "word_test", "voices", "brain", "star")
+NEEDS_SOURCE = {"status_board", "cause_chain", "map", "globe", "ocean_section", "line_chart", "bar_chart", "big_number", "scale", "claim", "wall", "word_test", "brain"}
 SECTION_MARKS = ("warm", "winds", "rise", "cloud", "rain", "cold", "fish", "dry_west", "wet_east")
 CLAIM_STATUS = ("confirmed", "likely", "disputed", "false")
 MAX_GAP = {"map": 4.0, "globe": 4.0, "ocean_section": 4.0, "line_chart": 3.0, "bar_chart": 3.0}  # seconds without a new element; 7.0 for the rest
@@ -70,6 +71,30 @@ def events(graphic: dict[str, Any]) -> list[tuple[float, float]]:
         return [(x["at"], x["at"] + 0.4) for key in ("known", "unknown") for x in c[key]]
     if t == "cause_chain":
         return [(s["at"], s["at"] + 0.4) for s in c["steps"]] + ([(c["loopAt"], c["loopAt"] + 1.0)] if c.get("loopAt") is not None else [])
+    if t == "cards":
+        out = [(k["at"], k["at"] + 0.45) for k in c["cards"]] + [(s["at"], s["at"] + 0.4) for s in c.get("spotlight") or []]
+        return out + [(k["noteAt"], k["noteAt"] + 0.35) for k in c["cards"] if k.get("noteAt") is not None]
+    if t == "print":
+        return [(0.0, 0.45)] + [(x["at"], x["at"] + 0.4) for x in c.get("lines") or []]
+    if t == "feed":
+        out = [(x["at"], x["at"] + (x.get("seconds") or 0.3)) for x in c["clips"]] + [(x["at"], x["at"] + 0.3) for x in c.get("lines") or []]
+        out += [(c[key], c[key] + 0.6) for key in ("quietAt", "offAt") if c.get(key) is not None]
+        return out + ([(c["photo"]["at"], c["photo"]["at"] + 0.5)] if c.get("photo") else [])
+    if t == "wall":
+        return [(c["at"], c["at"] + c["seconds"])] + ([(c["note"]["at"], c["note"]["at"] + 0.4)] if c.get("note") else [])
+    if t == "endings":  # the feed goes on by itself
+        return [(x["at"], x["at"] + 1.3) for x in c["things"]] + [(c["feed"]["at"], c["feed"]["at"] + 1.4)]
+    if t == "word_test":
+        out = [(w["at"], w["at"] + 0.6) for w in c["words"]] + [(w["press"], w["press"] + 0.4) for w in c["words"] if w.get("press") is not None]
+        return out + ([(c["score"]["at"], c["score"]["at"] + 0.9)] if c.get("score") else [])
+    if t == "voices":
+        return [(c[key]["at"], c[key]["at"] + c[key]["seconds"]) for key in ("loud", "calm")] + [(n["at"], n["at"] + 0.3) for n in c.get("notes") or []]
+    if t == "brain":
+        out = [(0.0, 0.0)] + [(v["at"], v["at"] + (v.get("seconds") or 1.8)) for v in sorted(c["views"], key=lambda v: v["at"])[1:]]
+        out += [(c[key]["at"], c[key]["at"] + (c[key].get("seconds") or 0.7)) for key in ("front", "ages", "spots") if c.get(key)]
+        return out + [(x["at"], x["at"] + 0.4) for x in c.get("lines") or []]
+    if t == "star":
+        return [(c["at"], c["at"] + 0.5)] + [(x["at"], x["at"] + 0.4) for x in c["lines"]]
     if t == "credits":  # rows follow each other on their own
         n = sum(len(s["rows"]) for s in c["sections"])
         return [(0.0, 0.6 + 0.09 * n)]
@@ -193,6 +218,80 @@ def _content_problems(template: str, c: dict[str, Any]) -> list[str]:
             problems.append("steps: 2 to 6, and current must be one of them")
         for s in c["steps"]:
             fits("step", s, 26)
+    elif template == "cards":
+        if not 2 <= len(c["cards"]) <= 4:
+            problems.append("cards: 2 to 4")
+        fits("title", c.get("title") or "", 52)
+        for k in c["cards"]:
+            fits("name", k["name"], 24)
+            fits("note", k.get("note") or "", 44)
+        if any(not 0 <= s["card"] < len(c["cards"]) for s in c.get("spotlight") or []):
+            problems.append("spotlight: no such card")
+    elif template == "print":
+        if not 0.4 <= float(c["ratio"]) <= 2.4:
+            problems.append("ratio: width divided by height of the photo, 0.4 to 2.4")
+        if len(c.get("lines") or []) > 3:
+            problems.append("lines: at most 3")
+        for x in c.get("lines") or []:
+            fits("line", x["text"], 18)
+    elif template == "feed":
+        times = [k["at"] for k in c["clips"]]
+        if not times or times[0] != 0 or times != sorted(times):
+            problems.append("clips: the first one is there at 0, the others follow in order")
+        if any(b - a < 0.4 for a, b in zip(times, times[1:])):
+            problems.append("clips: under 0.4 s apart; faster swipes flicker, which can harm people with epilepsy")
+        for k in c["clips"]:
+            fits("clip text", k.get("text") or "", 56)
+        for x in c.get("lines") or []:
+            fits("line", x["text"], 60 if x.get("tone") == "small" else 24)
+        if c.get("lines") and c.get("photo"):
+            problems.append("lines and photo use the same place; keep one")
+    elif template == "wall":
+        fits("label", c["label"], 26)
+        fits("note", (c.get("note") or {}).get("text") or "", 60)
+        if not 10 <= c["count"] <= 600 or len(c["images"]) < 3:
+            problems.append("wall: 10 to 600 tiles and at least 3 different pictures")
+    elif template == "endings":
+        if not 1 <= len(c["things"]) <= 2:
+            problems.append("things: one or two that end, beside the feed")
+        for x in [*c["things"], c["feed"]]:
+            fits("name", x["name"], 16)
+            fits("end", x["end"], 22)
+    elif template == "word_test":
+        times = [w["at"] for w in c["words"]]
+        if times != sorted(times) or any(b - a < 0.35 for a, b in zip(times, times[1:])):
+            problems.append("words: in order and at least 0.35 s apart")
+        for w in c["words"]:
+            fits("word", w["text"], 10)
+            if w.get("press") is not None and (not w.get("target") or w["press"] < w["at"]):
+                problems.append(f"{w['text']}: only a target word is pressed, after it shows up")
+        if len(c["keys"]) != 3:
+            problems.append("keys: word, not a word, and the special key")
+        if c.get("score"):
+            fits("score label", c["score"]["label"], 40)
+            if not 0 <= c["score"]["share"] <= 100:
+                problems.append("score: share is 0 to 100 percent")
+    elif template == "voices":
+        for key in ("loud", "calm"):
+            fits(f"{key} text", c[key]["text"], 64)
+            if len(c[key]["levels"]) < 20 or not any(c[key]["melody"]):
+                problems.append(f"{key}: levels and melody come from the recording; use lib/voice_shape.py")
+        for n in c.get("notes") or []:
+            fits("note", n["text"], 24)
+    elif template == "brain":
+        if not c["views"]:
+            problems.append("views: at least one camera position")
+        fits("front label", (c.get("front") or {}).get("label") or "", 30)
+        for x in c.get("lines") or []:
+            fits("line", x["text"], 80)
+        if c.get("ages") and not c["ages"]["from"] < c["ages"]["done"][0] <= c["ages"]["done"][1] <= c["ages"]["to"]:
+            problems.append("ages: from, done and to must follow each other")
+        if c.get("lines") and (c.get("front") or {}).get("label"):
+            problems.append("lines and the front label use the same place; keep one")
+    elif template == "star":
+        fits("title", c["lines"][0]["text"], 18)
+        for x in c["lines"][1:]:
+            fits("line", x["text"], 60)
     elif template == "credits":
         if not c["sections"] or any(s["kind"] not in ("sources", "media") or not s["rows"] for s in c["sections"]):
             problems.append("sections: sources and media, each with rows; build them with lib/end_card.py")

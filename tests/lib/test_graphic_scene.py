@@ -22,6 +22,23 @@ SECTION = {"template": "ocean_section", "source": "Illustration", "content": {
     "west": "Indonesia", "east": "Peru", "warm": [{"at": 0, "x": -0.5, "width": 0.4}, {"at": 3, "x": 0.4, "width": 0.4}],
     "marks": [{"kind": "rain", "at": 1, "label": "Rain"}]}}
 
+FEED = {"template": "feed", "content": {"loud": True, "clips": [{"at": 0, "src": "a.jpg", "kind": "loud", "text": "You will *not* believe this", "seconds": 1}, {"at": 1.5, "src": "b.jpg"}],
+                                        "quietAt": 3}}
+WALL = {"template": "wall", "source": "NPR, 11 Oct 2024", "content": {"count": 260, "label": "videos", "at": 0.3, "seconds": 3, "images": [{"src": "a.jpg"}, {"src": "b.jpg"}, {"src": "c.jpg"}]}}
+ENDINGS = {"template": "endings", "content": {"things": [{"src": "a.jpg", "name": "A book", "end": "has a last page", "at": 0.2}], "feed": {"images": [{"src": "a.jpg"}], "name": "A feed", "end": "never stops", "at": 2}}}
+WORDS = {"template": "word_test", "source": "LMU Munich, 2023", "content": {"keys": ["WORD", "NO WORD", "SPECIAL KEY"], "words": [{"text": "GARDEN", "at": 0.2}, {"text": "PURPLE", "at": 1.2, "target": True, "press": 1.9}],
+                                                                             "score": {"share": 80, "label": "Before the break", "at": 2.5}}}
+SAID = {"name": "Online", "text": "You will not believe this", "levels": [0.1] * 40, "melody": [200.0, None, 210.0], "at": 0.2, "seconds": 2}
+VOICES = {"template": "voices", "content": {"loud": SAID, "calm": {**SAID, "name": "At the table", "at": 3}}}
+BRAIN = {"template": "brain", "source": "NIMH, 2023", "content": {"views": [{"at": 0, "yaw": 0}, {"at": 1, "yaw": 40}], "front": {"at": 2, "label": "Plans ahead"},
+                                                                  "ages": {"at": 3.5, "seconds": 3, "from": 10, "to": 30, "done": [25, 29], "label": "Age"}}}
+STAR = {"template": "star", "content": {"at": 0.2, "lines": [{"text": "= 1 clap", "at": 1}]}}
+
+
+CARDS = {"template": "cards", "content": {"title": "The people behind the apps", "cards": [{"name": "Sam", "src": "a.jpg", "at": 0.2, "note": "Runs it", "noteAt": 3}, {"name": "Eva", "src": "b.jpg", "at": 0.6}],
+                                          "spotlight": [{"card": 1, "at": 5}]}}
+PRINT = {"template": "print", "content": {"src": "a.jpg", "ratio": 1.5, "lines": [{"text": "467 adults", "at": 1}, {"text": "2 weeks", "at": 3}]}}
+
 
 def change(graphic, **content):
     g = copy.deepcopy(graphic)
@@ -34,6 +51,8 @@ def test_good_scenes_pass():
     assert graphic_problems(MAP, 7) == []
     assert graphic_problems(GLOBE, 6) == []
     assert graphic_problems(SECTION, 7) == []
+    for scene in (FEED, WALL, ENDINGS, WORDS, VOICES, BRAIN, STAR, CARDS, PRINT):
+        assert graphic_problems(scene, 7) == [], scene["template"]
     assert graphic_problems({"template": "chapter", "content": {"number": 1, "total": 3, "title": "What it is"}}, 3) == []
 
 
@@ -52,6 +71,19 @@ def test_good_scenes_pass():
     (change(SECTION, warm=[{"at": 0, "x": 2, "width": 0.4}]), 4, "west coast"),
     ({"template": "bar_chart", "source": "x", "content": {"title": "t", "bars": [{"label": "a", "value": -1, "at": 0}, {"label": "b", "value": 2, "at": 1}]}}, 4, "negative"),
     ({"template": "roadmap", "content": {"steps": ["a", "b"], "current": 3, "at": 0}}, 4, "current"),
+    (change(FEED, clips=[{"at": 0, "src": "a.jpg"}, {"at": 0.2, "src": "b.jpg"}]), 5, "flicker"),
+    (change(FEED, clips=[{"at": 1, "src": "a.jpg"}]), 5, "there at 0"),
+    ({**WALL, "source": ""}, 5, "source"),
+    (change(WALL, images=[{"src": "a.jpg"}]), 5, "3 different pictures"),
+    (change(WORDS, words=[{"text": "GARDEN", "at": 0.2, "press": 0.9}]), 5, "only a target word"),
+    (change(VOICES, loud={**SAID, "melody": [None]}), 7, "voice_shape"),
+    (change(BRAIN, lines=[{"text": "a", "at": 1}]), 7, "same place"),
+    (change(CARDS, cards=CARDS["content"]["cards"][:1]), 7, "2 to 4"),
+    (change(CARDS, spotlight=[{"card": 2, "at": 1}]), 7, "no such card"),
+    (change(CARDS, spotlight=[]), 11, "nothing new"),
+    (change(PRINT, ratio=4), 6, "ratio"),
+    (change(PRINT, lines=[{"text": "Far too long for a line beside it", "at": 1}]), 6, "line"),
+    (change(BRAIN, ages={"at": 3, "seconds": 3, "from": 10, "to": 20, "done": [25, 29], "label": "Age"}), 7, "follow each other"),
 ])
 def test_bad_scenes_are_refused(graphic, seconds, why):
     if why == "Atlantis":

@@ -83,6 +83,21 @@ def _scene_sounds(cut: dict[str, Any]) -> list[tuple[float, str, float, str]]:
             out = [(s["at"], "pop-small-in", -2, "step appears") for s in c["steps"]]
         elif t == "chapter":
             out = [(0.3, "whoosh-medium-soft", 0, "chapter card")]
+        elif t == "cards":
+            out = [(k["at"], "pop-small-in", -2, "card appears") for k in c["cards"]]
+        elif t == "feed":
+            out = [(k["at"], "swish-soft", 0, "swipe") for k in c["clips"][1:]]
+        elif t == "wall":
+            out = [(c["at"], "data-countup-long", 0, "wall fills"), (c["at"] + c["seconds"], "data-number-land", -2, "number lands")]
+        elif t == "endings":
+            out = [(x["at"] + 1.1, "pop-small-in", -2, "bar is full") for x in c["things"]] + [(c["feed"]["at"], "swish-soft", 0, "feed starts")]
+        elif t == "word_test":
+            out = [(w["press"], "click-mouse-soft", 0, "key") for w in c["words"] if w.get("press") is not None]
+            out += [(c["score"]["at"] + 0.9, "data-number-land", -2, "score lands")] if c.get("score") else []
+        elif t == "star":  # only the star of the explanation; the one that viewers must spot comes without a sound
+            out = [(c["at"], "pop-small-in", 0, "star appears")]
+        elif t == "brain" and c.get("front"):
+            out = [(c["front"]["at"], "swish-soft", -3, "front lights up")]
     elif kind in ("evidence_scene", "document_page"):
         if kind == "document_page":
             out = [(0.05, "foley-paper-slide", 0, "page arrives")]

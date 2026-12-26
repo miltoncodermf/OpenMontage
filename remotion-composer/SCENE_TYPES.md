@@ -35,7 +35,7 @@ All five take one `evidence` object, built from the asset record by `lib/evidenc
 | `evidence_scene` | The captured web page; the camera pushes in and a highlighter runs along the quoted sentence | `image`, `boxes`, `label` |
 | `document_page` | The same, for a PDF page on a desk | `image`, `boxes`, `label` |
 | `article_card` | Outlet, headline, author and date re-set large, beside the page | `headline`, `outlet`, `label` |
-| `quote_card` | One quotation, word by word (also for a right of reply) | `quote`, `label` |
+| `quote_card` | One quotation, word by word (also for a right of reply), with a photo of the speaker when there is one | `quote`, `label`, `mark` (a phrase to mark), `photo{src, focus, label}` |
 | `social_post` | A post re-set as a card | `quote`, `author`, `label` |
 
 Optional: `highlightAt` (seconds), `zoom`, `handle`. Any `sourced_image` or `sourced_clip` cut shows `sourceLabel` in the same place. With `whole_picture: true` it is shown at full width over a blurred copy of itself, for upright videos where the sides matter.
@@ -74,7 +74,7 @@ End on the receipt: the last `focus` holds the key line or result until the scen
 
 ### Motion graphics
 
-`type: "graphic_scene"` with `graphic: {template, content, source}`. Every `at` is in seconds from the start of the scene. `source` is printed on screen and required for everything but `chapter`, `roadmap` and `credits`. All templates also have an upright layout. `lib/graphic_scene.graphic_problems(graphic, duration)` must return `[]`. `tone` is `warm`, `cool`, `wet`, `dry` or `accent`. Types: `src/components/graphics/types.ts`. The bottom fifth of the frame is kept free for captions and the source line.
+`type: "graphic_scene"` with `graphic: {template, content, source}`. Every `at` is in seconds from the start of the scene. `source` is printed on screen and required for everything but `chapter`, `roadmap`, `cards`, `print`, `feed`, `endings`, `voices`, `star` and `credits`. All templates also have an upright layout. `lib/graphic_scene.graphic_problems(graphic, duration)` must return `[]`. `tone` is `warm`, `cool`, `wet`, `dry` or `accent`. Types: `src/components/graphics/types.ts`. The bottom fifth of the frame is kept free for captions and the source line.
 
 | `template` | `content` |
 |---|---|
@@ -90,6 +90,15 @@ End on the receipt: the last `focus` holds the key line or result until the scen
 | `claim` | `claim`, `status` (`confirmed`, `likely`, `disputed`, `false`), `at`, `reason` |
 | `status_board` | News: `asOf` (date), `known[{text, at}]`, `unknown[{text, at}]`, 1 to 3 lines each |
 | `cause_chain` | Science: `title`, `steps[{text, at}]` (3 to 5), `loopAt` when the last step feeds the first |
+| `cards` | Two to four cards with a photo each, such as the people a chapter is about or the steps of a plan: `title`, `cards[{name, src, note, at, noteAt, number, focus, strong}]`, `spotlight[{card, at}]` dims the others |
+| `print` | One photo shown whole, as a print on paper: `src`, `ratio` (width divided by height), `lines[{text, at}]` with up to 3 words or short phrases |
+| `feed` | A pretend feed of short videos on a phone, made of real photos: `clips[{at, src, kind, text, seconds, focus, mark}]` with kind `loud` (shouted words, `*yellow*`, red circle), `dull` or `great`; `loud` for a dark neon room and `quietAt` to turn it into paper; `lever` puts the arm and lamps of a slot machine on the phone; `lines[{text, at, tone}]` or `photo{src, at}` beside it; `offAt` switches the screen off; `captioned` keeps a loud phone clear of the captions. No real app is imitated, and swipes under 0.4 s apart are refused because they flicker |
+| `wall` | `count` small videos fill a wall while the number runs: `label`, `images[{src}]`, `at`, `seconds`, `note{text, at}` |
+| `endings` | `things[{src, name, end, at, focus, words{text, x, y, size}}]` (one or two) whose bars fill up, beside `feed{images, name, end, at}` that never gets there |
+| `word_test` | The computer job of a memory study: `words[{text, at, word, target, press, ok}]`, `keys[3]`, `score{share, label, at, low}` |
+| `voices` | The same message said twice, `loud` and `calm`, drawn from the recordings by `lib/voice_shape.voice_shape` (loudness bars and the melody of the voice), with `notes[{text, at, x}]` |
+| `brain` | A real average brain (152 MRI scans) that turns in a see-through head: `views[{at, yaw, pitch, zoom}]`, `front{at, label}` lights the prefrontal cortex, `ages{at, seconds, from, to, done, label}` fills it, `spots{points, at, seconds}` glow inside (mm, MNI space), `lines[{text, at}]` |
+| `star` | The viewer's small job, "blue star = one clap": `at`, `lines[{text, at}]`. The star to spot later is the overlay `signal_star` |
 | `credits` | Closing screen with every source and clip credit. Not written by hand: `lib/end_card.py` builds it from the scenes, the asset manifest and the fact sheet |
 
 ---
@@ -103,7 +112,7 @@ End on the receipt: the last `focus` holds the key line or result until the scen
 | `hero_title` | `HeroTitle` (as overlay) | `text` | `subtitle` | Full-frame title overlay |
 | **`provider_chip`** | **`ProviderChip`** | **`providers`** (list of strings) | **`cycleSeconds`, `position`, `accentColor`, `label`** | **Rotating badge that cycles through provider names — used in AI-generated-motion scenes to show which model produced the clip** |
 
-`hook_title` (`text`) is the headline a vertical video opens with. `thumbnail` is drawn by `lib/thumbnails.py` only.
+`signal_star` (`position`: `top-right` or `top-left`) is the blue star that viewers have to spot; it comes without a sound. `hook_title` (`text`) is the headline a vertical video opens with. `thumbnail` is drawn by `lib/thumbnails.py` only.
 
 Props for other versions: `language: "zh"` switches built-in words, map names and the font to Chinese; `canvas: {width, height}` sets the size; `scene_offset_seconds` on a cut starts its scene part-way in, for shorts; `scene_clock` plays a scene on the clock of a slower voice.
 

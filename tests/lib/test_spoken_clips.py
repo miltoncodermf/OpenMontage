@@ -194,6 +194,15 @@ def test_the_same_words_on_a_card(asset, tmp_path):
     assert "file changed" in vetting_problems(manifest)[0]
 
 
+def test_a_card_can_show_the_speaker_and_mark_a_phrase(asset, tmp_path):
+    card = sc.as_quote({**asset, "source_url": "https://news.example/interview"}, tmp_path / "quotes", outlet="Example News")
+    face = {"asset_id": "face", "asset_type": "sourced_image", "path": str(tmp_path / "face.jpg"), "attribution": "Ann Lee", "license": "CC BY 4.0", "source_url": "https://photos.example/1"}
+    shown = evidence_props(card, {"mark": "keep kids longer", "focus": [0.5, 0.2]}, kind="quote_card", photo=face)
+    assert shown["mark"] == "keep kids longer" and shown["photo"] == {"src": face["path"], "label": "Ann Lee · CC BY 4.0", "focus": [0.5, 0.2]}
+    with pytest.raises(ValueError, match="mark is not part"):
+        evidence_props(card, {"mark": "stop kids"}, kind="quote_card")
+
+
 # --------------------------------------------------------------------------- sound, page, credits, subtitles, translation
 
 def test_the_music_stops_while_a_person_speaks(asset, tmp_path):

@@ -76,14 +76,22 @@ def _short_date(value: Any) -> str:
 
 
 def evidence_props(asset: dict[str, Any], spec: dict[str, Any], project_dir: Path | str | None = None,
-                   kind: str = "") -> dict[str, Any]:
-    """Props for the Remotion evidence scenes. The quote and the source always come from the record, never the plan."""
+                   kind: str = "", photo: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Props for the Remotion evidence scenes. The quote and the source always come from the record, never the plan.
+
+    ``photo`` is a ``sourced_image`` record of the speaker for a quote card; ``spec["mark"]`` names a phrase to mark in the quote.
+    """
     quote = str(asset.get("quote") or "")
     if spec.get("quote") and plain(spec["quote"]) not in quote:
         raise ValueError(f"{asset_id(asset)}: evidence_spec.quote is not part of the captured quote")
+    if spec.get("mark") and plain(spec["mark"]) not in quote:
+        raise ValueError(f"{asset_id(asset)}: evidence_spec.mark is not part of the captured quote")
+    extra: dict[str, Any] = {"mark": spec["mark"]} if spec.get("mark") else {}
+    if photo:
+        extra["photo"] = {"src": str(_resolve(photo, project_dir).resolve()), "label": source_label(photo), **({"focus": spec["focus"]} if spec.get("focus") else {})}
     if asset_type(asset) == "spoken_quote":  # words without a picture; the file that was approved holds the text
         return {"quote": plain(spec.get("quote") or "") or quote, "author": asset.get("speaker"), "outlet": asset.get("speaker_role"),
-                "date": _short_date(asset.get("said_on")), "label": source_label(asset), "record": str(_resolve(asset, project_dir).resolve())}
+                "date": _short_date(asset.get("said_on")), "label": source_label(asset), "record": str(_resolve(asset, project_dir).resolve()), **extra}
     # An article card shows the top of the page (masthead, headline); the other scenes show the crop around the quote.
     shown = {"path": asset["page_image_path"]} if kind == "article_card" and asset.get("page_image_path") else asset
     props = {
@@ -100,6 +108,7 @@ def evidence_props(asset: dict[str, Any], spec: dict[str, Any], project_dir: Pat
         "highlightAt": spec.get("highlight_at_seconds"),
         "zoom": spec.get("zoom"),
         "handle": spec.get("handle"),
+        **extra,
     }
     return {k: v for k, v in props.items() if v not in (None, "")}
 
