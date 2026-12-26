@@ -4,10 +4,22 @@
 # mode: cited   also Creative Commons BY and BY-SA, always with the credit on screen
 #
 # Non-commercial, no-derivatives, "all rights reserved" and unknown licences are refused in both modes.
-# Every clip is muted, short, labelled and approved by the owner whatever the mode.
+# Every such clip is muted, short, labelled and approved by the owner whatever the mode. Real people speaking follow `spoken`.
 mode: cited
 
 clip_seconds: {min: 2.0, max: 4.0}
 no_reuse_across_last_videos: 5
 real_world_share: {min: 0.15, max: 0.25}   # sourced clips, photos and web evidence as a share of runtime
 max_download_mb: 160
+
+# Real people speaking on tape, with their own sound (lib/spoken_clips.py, docs/spoken-clips.md).
+spoken:
+  clip_seconds: {min: 2.5, max: 12.0}
+  max_share: 0.25                  # all spoken clips together, as a share of runtime
+  max_seconds_per_recording: 24.0  # from one hearing, talk or interview
+  rights: [free, licence, fair_use]
+  max_download_mb: 900             # a long hearing or podcast episode
+  # Never cut from these: their terms bar downloads, and most news clips there are somebody else's copies.
+  refused_hosts: [youtube.com, youtu.be, googlevideo.com, tiktok.com, instagram.com, facebook.com, x.com, twitter.com,
+                  reddit.com, dailymotion.com, bilibili.com, rumble.com]
+  recording_kinds: [hearing, interview, talk, podcast, news, statement]  # films, music, sport and adverts are never used

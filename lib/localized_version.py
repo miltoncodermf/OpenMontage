@@ -7,6 +7,8 @@ Full length unless the owner asks for less: start from the props of the main vid
 3. ``translation_problems`` finds what was missed, numbers that changed and captions that are too long.
 4. ``speak`` records the narration in a few directed takes and joins them. The voice sets the pace.
 5. ``localize`` returns the new props, with the scenes stretched to follow the voice. ``lib/shorts.vertical`` gives the phone layout.
+
+People speaking in a spoken clip keep their own voice and get translated captions. Leave silence for them with ``pauses``.
 """
 
 from __future__ import annotations
@@ -27,7 +29,8 @@ LEAD_IN = 0.15
 MIN_PACE, MAX_PACE = 1.6, 5.2  # syllables a second, pauses inside the sentence included
 # Values under these keys are never words for the viewer.
 _NOT_WORDS = {"by", "id", "type", "source_path", "image", "src", "path", "url", "template", "kind", "tone", "status", "target", "within", "animation",
-              "language", "lang", "icon", "backgroundImage", "backgroundVideo", "presenterVideo", "color", "accentColor", "backgroundColor", "sky"}
+              "language", "lang", "icon", "backgroundImage", "backgroundVideo", "presenterVideo", "color", "accentColor", "backgroundColor", "sky",
+              "word", "record"}
 _LATIN_OK = re.compile(r"https?://\S+|[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+|(?<![A-Za-z])(?:NASA|NOAA|IFFO|WMO|JPL|GSFC|CC BY(?:-SA)?|CC0|CC|AI|GDP|CO2|USB|API)(?![A-Za-z])", re.I)
 
 
@@ -124,6 +127,8 @@ def translation_problems(props: dict[str, Any], strings: dict[str, str], narrati
             problems.append(f"{', '.join(lost)} missing from {zh!r} ({text!r})")
         if text in quotes and "译" not in strings.get(quotes[text], ""):
             problems.append(f"the source label of a translated quote must say it is a translation (译): {quotes[text]!r}")
+    clips = [strings.get(c["clip"]["quote"], "") for c in props["cuts"] if c.get("type") == "spoken_clip"]
+    problems += [f"clip caption too long, add a '|': {page!r}" for zh in clips for page in _pages(zh) if _width(page) > MAX_PAGE_WIDTH]
     lines = sentences(props.get("captions") or [])
     if len(lines) != len(narration):
         problems.append(f"{len(narration)} narration sentences for {len(lines)} in the original")
@@ -321,7 +326,15 @@ def follow_voice(props: dict[str, Any], spans: list[tuple[float, float]], second
     for line, span in list(zip(lines, spans))[1:]:  # a recogniser can give a very short sentence a start after the next one's
         if line["start"] > points[-1][0] + 0.05:
             points.append((line["start"], span[0]))
-    points.append((total, seconds))
+    for cut in props["cuts"]:
+        if cut.get("type") == "spoken_clip":  # a person's own voice: the scene keeps its length, in the silence left for it
+            n = sum(line["end"] <= cut["in_seconds"] + 0.05 for line in lines) - 1
+            start = cut["in_seconds"] + (spans[n][1] - lines[n]["end"] if n >= 0 else 0)
+            stop = start + cut["out_seconds"] - cut["in_seconds"]
+            if n + 1 < len(spans) and stop > spans[n + 1][0] + 0.05:
+                raise ValueError(f"{cut['id']}: leave {stop - spans[n][1] if n >= 0 else stop:.1f} s of silence after sentence {n} for this clip (pauses)")
+            points += [(cut["in_seconds"], start), (cut["out_seconds"], stop)]
+    points = [*sorted(points), (total, max(seconds, max(p[1] for p in points)))]
     for cut, old in zip(out["cuts"], props["cuts"]):
         a, b, skipped = old["in_seconds"], old["out_seconds"], float(old.get("scene_offset_seconds") or 0)
         cut["in_seconds"], cut["out_seconds"] = round(_warp(points, a), 3), round(_warp(points, b), 3)
@@ -340,6 +353,9 @@ def localize(props: dict[str, Any], strings: dict[str, str], narration: list[str
     out = follow_voice(props, voice["spans"], voice["seconds"])
     for container, key, text in list(_texts(out)):
         container[key] = strings[text]
+    for clip in (c["clip"] for c in out["cuts"] if c.get("type") == "spoken_clip"):
+        clip["words"] = _caption_words(clip["quote"], clip["words"][0]["startMs"] / 1000, clip["words"][-1]["endMs"] / 1000)
+        clip["quote"] = clip["quote"].replace("|", "")
     out["language"] = "zh"
     out["captions"] = [w for s, (a, b), h in zip(narration, voice["spans"], voice["heard"]) for w in _caption_words(s, a, b, h)]
     out["captionStyle"] = {**(out.get("captionStyle") or {}), "wordsPerPage": 14}  # the "|" marks decide the pages

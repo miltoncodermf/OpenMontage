@@ -11,8 +11,8 @@ from __future__ import annotations
 from typing import Any
 
 RIGHTS_FIELDS = ("rights_status", "license", "source_url", "attribution", "retrieved_at")
-SOURCED_ASSET_TYPES = {"sourced_image", "sourced_clip"}
-RIGHTS_CHECKED_TYPES = SOURCED_ASSET_TYPES | {"web_evidence"}
+SOURCED_ASSET_TYPES = {"sourced_image", "sourced_clip", "spoken_clip"}
+RIGHTS_CHECKED_TYPES = SOURCED_ASSET_TYPES | {"web_evidence", "spoken_quote"}
 # Reference-video analysis only: these tools may never be the origin of a clip used in the video (D13).
 REFERENCE_ONLY_TOOLS = {"video_downloader", "transcript_fetcher"}
 
@@ -72,8 +72,8 @@ def asset_rights_problems(asset_manifest: dict[str, Any]) -> list[str]:
             missing = [f for f in RIGHTS_FIELDS if not a.get(f)]
             if missing:
                 problems.append(f"{a.get('asset_id') or a.get('id')}: missing rights fields {missing}")
-        if kind == "sourced_clip" and _origin_tools(a) & REFERENCE_ONLY_TOOLS:
-            problems.append(f"{a.get('asset_id') or a.get('id')}: sourced_clip originates from "
+        if kind in ("sourced_clip", "spoken_clip") and _origin_tools(a) & REFERENCE_ONLY_TOOLS:
+            problems.append(f"{a.get('asset_id') or a.get('id')}: {kind} originates from "
                             f"{sorted(_origin_tools(a) & REFERENCE_ONLY_TOOLS)} — third-party video clips are never allowed "
                             "(video_downloader/transcript_fetcher are for reference-video analysis only)")
     return problems

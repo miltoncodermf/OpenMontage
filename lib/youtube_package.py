@@ -11,7 +11,8 @@ reject or what the video does not say. No AI service is called.
             "source_names": {"example.org": "Example Institute"},                       # optional, for sources without a name
             "sources": ["NOAA winter outlook: https://..."],                             # optional, shown but not in the fact sheet
             "credits": ["Globe: NASA Blue Marble"], "notes": ["The narration is an AI voice."],
-            "translation": ["...", ...]}                                                 # one entry per spoken sentence
+            "translation": ["...", ...],                                                 # one entry per spoken sentence
+            "clips": {"clip-senate": "..."}}                                             # translation of each spoken clip, by scene id
     write_package(props, spec, "projects/<id>/exports/youtube", asset_manifest, fact_sheet)
 
 ``shorts.sentences(props["captions"])`` numbers the sentences to translate. In Chinese, ``|`` marks where a new subtitle
@@ -27,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from lib.evidence import asset_type, is_online, outlet_from_url, source_label
+from lib.spoken_clips import rights
 from lib.localized_version import _LATIN_OK, _numbers_kept, _width
 from lib.shorts import sentences
 from lib.thumbnails import _known_numbers, _numbers, names_subject
@@ -115,14 +117,27 @@ def _translated(texts: list[str], spans: list[tuple[float, float]], language: st
     return cues
 
 
+def _clips(props: dict[str, Any]) -> list[dict[str, Any]]:
+    """Each spoken clip with its words on the video's clock, the speaker's name first."""
+    out = []
+    for cut in props["cuts"]:
+        if cut.get("type") == "spoken_clip":
+            at = round((cut["in_seconds"] - float(cut.get("scene_offset_seconds") or 0)) * 1000)
+            words = [{**w, "startMs": w["startMs"] + at, "endMs": w["endMs"] + at} for w in cut["clip"]["words"]]
+            name = f"{cut['clip']['speaker']}{'：' if props.get('language') == 'zh' else ':'}"
+            out.append({"id": cut["id"], "quote": cut["clip"]["quote"], "span": (words[0]["startMs"] / 1000, words[-1]["endMs"] / 1000),
+                        "words": [{"word": name, "startMs": words[0]["startMs"], "endMs": words[0]["startMs"]}, *words]})
+    return out
+
+
 def _tidy(cues: list[dict[str, Any]], language: str, total: float) -> list[dict[str, Any]]:
     """Join a word that is gone in a blink to its neighbour, let each subtitle stay a little, never let two overlap."""
     out: list[dict[str, Any]] = []
-    for cue in cues:
-        fits = out and len(out[-1]["text"]) + len(cue["text"]) < (MAX_ZH_WIDTH if language == "zh" else 2 * LINE)
+    for cue in sorted(cues, key=lambda c: c["start"]):
+        fits = out and len(out[-1]["text"]) + len(cue["text"]) < (MAX_ZH_WIDTH if language == "zh" else 2 * LINE) and out[-1].get("who") == cue.get("who")
         if fits and (out[-1]["end"] - out[-1]["start"] < 0.7 or cue["end"] - cue["start"] < 0.7):
             last = out[-1]
-            out[-1] = {"start": min(last["start"], cue["start"]), "end": max(last["end"], cue["end"]), "text": f"{last['text']} {cue['text']}"}
+            out[-1] = {**last, "start": min(last["start"], cue["start"]), "end": max(last["end"], cue["end"]), "text": f"{last['text']} {cue['text']}"}
         else:
             out.append(dict(cue))
     for i, cue in enumerate(out):
@@ -135,13 +150,17 @@ def _tidy(cues: list[dict[str, Any]], language: str, total: float) -> list[dict[
     return out
 
 
-def subtitles(props: dict[str, Any], translation: list[str], spans: list[tuple[float, float]] | None = None) -> dict[str, list[dict[str, Any]]]:
-    """``{"en": cues, "zh": cues}``, each cue ``{"index", "start", "end", "text"}``."""
+def subtitles(props: dict[str, Any], translation: list[str], spans: list[tuple[float, float]] | None = None,
+              clips: dict[str, str] | None = None) -> dict[str, list[dict[str, Any]]]:
+    """``{"en": cues, "zh": cues}``, each cue ``{"index", "start", "end", "text"}``. ``clips`` translates the spoken clips, by scene id."""
     spoken = "zh" if props.get("language") == "zh" else "en"
     other = "en" if spoken == "zh" else "zh"
     spans = spans or [(s["start"], s["end"]) for s in sentences(props["captions"])]
-    total = _length(props)
-    return {spoken: _tidy(_spoken(props["captions"], spoken), spoken, total), other: _tidy(_translated(translation, spans, other), other, total)}
+    total, said, meant = _length(props), _spoken(props["captions"], spoken), _translated(translation, spans, other)
+    for clip in _clips(props):
+        said += [{**c, "who": clip["id"]} for c in _spoken(clip["words"], spoken)]
+        meant += [{**c, "who": clip["id"]} for c in _translated([(clips or {})[clip["id"]]], [clip["span"]], other)]
+    return {spoken: _tidy(said, spoken, total), other: _tidy(meant, other, total)}
 
 
 def _length(props: dict[str, Any]) -> float:
@@ -173,7 +192,7 @@ def sources(props: dict[str, Any], spec: dict[str, Any], manifest: dict[str, Any
     names, said, media = spec.get("source_names") or {}, {}, {}
     for a in _shown(props, manifest):
         url = str(a.get("source_url") or "")
-        if asset_type(a) == "web_evidence":
+        if asset_type(a) in ("web_evidence", "spoken_quote"):
             said.setdefault(url, f"{source_label(a)}: {url}")
         else:
             media.setdefault(url, f"“{a.get('title') or 'Untitled'}”, {a.get('attribution') or outlet_from_url(url)} ({a.get('license') or 'licence not recorded'}): {url}")
@@ -189,6 +208,8 @@ def sources(props: dict[str, Any], spec: dict[str, Any], manifest: dict[str, Any
 
 def description(props: dict[str, Any], spec: dict[str, Any], manifest: dict[str, Any] | None = None, facts: dict[str, Any] | None = None) -> str:
     said, media = sources(props, spec, manifest or {}, facts or {})
+    if any(asset_type(a) == "spoken_clip" and rights(a) == "fair_use" for a in _shown(props, manifest or {})):
+        media.append("Fair-use excerpts are short pieces shown for comment and education; they belong to their owners.")
     parts = [spec["intro"].strip()]
     for heading, lines in (("Chapters", [f"{_clock(c['start_seconds'])} {c['title']}" for c in chapters(props, spec)]), ("Sources", said),
                            ("Footage and pictures", media)):
@@ -230,7 +251,7 @@ def _chapter_problems(props: dict[str, Any], spec: dict[str, Any]) -> list[str]:
     return problems
 
 
-def _subtitle_problems(props: dict[str, Any], translation: list[str], spans: list[tuple[float, float]] | None) -> list[str]:
+def _subtitle_problems(props: dict[str, Any], translation: list[str], spans: list[tuple[float, float]] | None, clips: dict[str, str]) -> list[str]:
     zh_spoken, problems = props.get("language") == "zh", []
     if zh_spoken and not spans:
         return ["subtitles: a Chinese narration needs `spans`, the times of its sentences"]
@@ -238,19 +259,23 @@ def _subtitle_problems(props: dict[str, Any], translation: list[str], spans: lis
     count = len(spans) if spans else len(lines)
     if len(translation) != count or not all(t.strip() for t in translation):
         return [f"subtitles: {sum(bool(t.strip()) for t in translation)} translated sentences for {count} spoken"]
+    people = _clips(props)
+    if missing := [c["id"] for c in people if not str(clips.get(c["id"]) or "").strip()]:
+        return [f"subtitles: no translation of the spoken clip {', '.join(missing)} (clips)"]
     if zh_spoken:
         everything = "".join(str(w["word"]) for w in props["captions"])
         problems += [f"subtitles: {', '.join(lost)} in {t!r} is not in the narration" for t in translation if (lost := _numbers_kept(t, everything))]
     else:
-        for n, (line, zh) in enumerate(zip(lines, translation)):
-            if lost := _numbers_kept(line["text"], re.sub("多(?=[万亿])", "", zh)):  # 200多万 is "more than two million"
-                problems.append(f"subtitle sentence {n}: {', '.join(lost)} missing from {zh!r}")
+        pairs = [(f"sentence {n}", line["text"], zh) for n, (line, zh) in enumerate(zip(lines, translation))]
+        for where, original, zh in pairs + [(c["id"], c["quote"], clips[c["id"]]) for c in people]:
+            if lost := _numbers_kept(original, re.sub("多(?=[万亿])", "", zh)):  # 200多万 is "more than two million"
+                problems.append(f"subtitle {where}: {', '.join(lost)} missing from {zh!r}")
             if left := re.findall(r"[A-Za-z]{2,}", _LATIN_OK.sub(" ", zh)):
-                problems.append(f"subtitle sentence {n}: still has {', '.join(left)}")
-            problems += [f"subtitle sentence {n}: too long, add a '|': {p!r}" for p in _parts(zh) if _width(p) > MAX_ZH_WIDTH]
+                problems.append(f"subtitle {where}: still has {', '.join(left)}")
+            problems += [f"subtitle {where}: too long, add a '|': {p!r}" for p in _parts(zh) if _width(p) > MAX_ZH_WIDTH]
     if problems:
         return problems
-    for language, cues in subtitles(props, translation, spans).items():
+    for language, cues in subtitles(props, translation, spans, clips).items():
         for c in cues:
             size, seconds = _width(c["text"]) if language == "zh" else len(c["text"]), c["end"] - c["start"]
             if seconds <= 0 or size / seconds > READING_SPEED[language]:
@@ -289,7 +314,7 @@ def problems_in(props: dict[str, Any], spec: dict[str, Any], manifest: dict[str,
     problems += [f"tag {t!r}: 2 to {MAX_TAG} characters, without commas or < >" for t in tags if not 2 <= len(t) <= MAX_TAG or re.search("[,<>]", t)]
     if len(hashtags) > MAX_HASHTAGS or any(not re.fullmatch(r"#\w+", h) for h in hashtags):
         problems.append(f"hashtags: at most {MAX_HASHTAGS}, each # and one word")
-    return problems + _subtitle_problems(props, spec.get("translation") or [], spans)
+    return problems + _subtitle_problems(props, spec.get("translation") or [], spans, spec.get("clips") or {})
 
 
 def write_package(props: dict[str, Any], spec: dict[str, Any], out_dir: Path | str, manifest: dict[str, Any] | None = None,
@@ -300,7 +325,7 @@ def write_package(props: dict[str, Any], spec: dict[str, Any], out_dir: Path | s
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     texts = {"title.txt": spec["title"] + "\n", "description.txt": description(props, spec, manifest, facts), "tags.txt": ", ".join(spec["tags"]) + "\n"}
-    for language, cues in subtitles(props, spec["translation"], spans).items():
+    for language, cues in subtitles(props, spec["translation"], spans, spec.get("clips")).items():
         texts[FILES[language]] = SubtitleGen()._render_srt(cues)
     for name, text in texts.items():
         (out / name).write_text(text, encoding="utf-8")

@@ -43,3 +43,5 @@ def test_caption_pages_match_the_composition():
     words = [{"word": "a", "startMs": 0, "endMs": 400}, {"word": "b.", "startMs": 400, "endMs": 800, "pageBreakAfter": True},
              {"word": "c", "startMs": 3000, "endMs": 3300}]
     assert [(a, b, len(w)) for a, b, w in _caption_pages({"captions": words})] == [(0, 45, 2), (90, 120, 1)]
+    clip = [{"type": "spoken_clip", "in_seconds": 1.0}]  # the narrator's words are gone when somebody else starts to speak
+    assert [(a, b) for a, b, _ in _caption_pages({"captions": words, "cuts": clip})] == [(0, 30), (90, 120)]

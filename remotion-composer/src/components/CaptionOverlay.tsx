@@ -39,6 +39,8 @@ type CaptionOverlayProps = {
   // Distance from the bottom edge in px. Vertical shorts want captions
   // well above the platform UI (e.g. ~35% of frame height).
   bottomOffset?: number;
+  // Moments in ms at which a page has to be gone, e.g. where somebody else starts to speak.
+  stopsMs?: number[];
   // Optional CSS merged over the defaults (box, text, every word, words not yet spoken) + active-word pop.
   boxStyle?: React.CSSProperties; textStyle?: React.CSSProperties;
   wordStyle?: React.CSSProperties; inactiveWordStyle?: React.CSSProperties;
@@ -195,6 +197,7 @@ export const CaptionOverlay: React.FC<CaptionOverlayProps> = ({
   wordSeparator = " ",
   direction = "auto",
   bottomOffset = 80,
+  stopsMs = [],
   ...look
 }) => {
   const { fps } = useVideoConfig();
@@ -206,7 +209,7 @@ export const CaptionOverlay: React.FC<CaptionOverlayProps> = ({
     <AbsoluteFill>
       {pages.map((page, i) => {
         const fromFrame = Math.round((page.startMs / 1000) * fps);
-        const nextStart = Math.min(pages[i + 1]?.startMs ?? Infinity, page.endMs + 700);
+        const nextStart = Math.min(pages[i + 1]?.startMs ?? Infinity, page.endMs + 700, ...stopsMs.filter((s) => s > page.startMs));
         const duration = Math.max(
           1,
           Math.round(((nextStart - page.startMs) / 1000) * fps)

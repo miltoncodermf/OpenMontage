@@ -86,13 +86,18 @@ def build_credits(props: dict[str, Any], asset_manifest: dict[str, Any], fact_sh
         url = str(a.get("source_url") or "")
         if asset_type(a) == "web_evidence":
             cite(str(a.get("outlet") or outlet_from_url(url)), _short_date(a.get("published_at")), url=url)
+        elif asset_type(a) == "spoken_quote":
+            cite(str(a.get("outlet") or outlet_from_url(url)), _short_date(a.get("said_on")), url=url)
         elif asset_type(a) in SOURCED_ASSET_TYPES:
             if not a.get("attribution") or not a.get("license"):
                 problems.append(f"{asset_id(a)}: the record has no {'attribution' if not a.get('attribution') else 'license'}")
             # Two shots of one film are one credit.
             media.setdefault((url or asset_id(a), str(a.get("title") or "")), {
                 "name": _shorten(str(a.get("title") or asset_id(a))), "by": str(a.get("attribution") or ""), "detail": str(a.get("license") or ""),
-                "picture": {"src": cut.get("source") or a["path"], "seconds": round(float(cut.get("source_in_seconds") or 0) + 1, 2) if asset_type(a) == "sourced_clip" else 0},
+                # A sound recording has no picture of its own.
+                **({} if asset_type(a) == "spoken_clip" and not a.get("width") else {"picture": {
+                    "src": cut.get("source") or a["path"],
+                    "seconds": 0 if asset_type(a) == "sourced_image" else round(float(cut.get("source_in_seconds") or 0) + 1, 2)}}),
                 "urls": [url] if url else []})
 
     undated = []

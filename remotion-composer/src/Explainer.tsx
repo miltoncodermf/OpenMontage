@@ -45,6 +45,7 @@ import { PresenterPip } from "./components/PresenterPip";
 import { PresenterScreenSplit } from "./components/PresenterScreenSplit";
 import { EVIDENCE_KINDS, EvidenceRouter, SourceLabel } from "./components/evidence";
 import type { EvidenceSpec } from "./components/evidence";
+import { SpokenClip, SpokenClipSpec } from "./components/SpokenClip";
 import { AppScene } from "./components/capture";
 import type { AppSpec } from "./components/capture";
 import { GraphicScene } from "./components/graphics";
@@ -307,6 +308,8 @@ interface Cut {
   app?: AppSpec;
   // Maps, charts, numbers and structure cards that build on cue (type: "graphic_scene")
   graphic?: GraphicSpec;
+  // A real person speaking on tape (type: "spoken_clip"); lib/sound_design.py adds the voice
+  clip?: SpokenClipSpec;
   sourceLabel?: string;
   /** Upright videos: show the clip or picture at full width instead of cutting its sides off. */
   whole_picture?: boolean;
@@ -652,7 +655,7 @@ const BackgroundVideoLayer: React.FC<{
   );
 };
 
-const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme }) => {
+const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig; captionLook: CaptionProps }> = ({ cut, theme, captionLook }) => {
   // Wrap component with background video or image if specified
   const maybeWrapWithBg = (element: React.ReactElement) => {
     if (cut.backgroundVideo) {
@@ -688,6 +691,10 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
     // 0. Evidence scenes carry their own source label
     if (cut.type && EVIDENCE_KINDS.includes(cut.type) && cut.evidence) {
       return <EvidenceRouter kind={cut.type} spec={cut.evidence} accentColor={accent} headingFont={theme.headingFont} />;
+    }
+
+    if (cut.type === "spoken_clip" && cut.clip) {
+      return <SpokenClip src={cut.source} clip={cut.clip} label={cut.sourceLabel ?? ""} accentColor={accent} headingFont={theme.headingFont} captions={captionLook} />;
     }
 
     // 1. Diagram scene (type: "diagram")
@@ -917,7 +924,7 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
     return <TextCard text={cut.text || cut.id} color={textColor} backgroundColor={bgColor} />;
   };
 
-  const coreElement = cut.sourceLabel ? (
+  const coreElement = cut.sourceLabel && cut.type !== "spoken_clip" ? (
     <AbsoluteFill>
       {renderCore()}
       <SourceLabel text={cut.sourceLabel} />
@@ -1112,6 +1119,16 @@ export const Explainer: React.FC<ExplainerProps> = (props) => {
   const zh = props.language === "zh";
   useChineseFont(props, props.language);
   const theme = zh ? { ...base, headingFont: `${base.headingFont || fontFamily}, ${CJK}`, bodyFont: `${base.bodyFont}, ${CJK}` } : base;
+  const captionLook: CaptionProps = {
+    wordsPerPage: props.captionStyle?.wordsPerPage ?? 6,
+    fontSize: props.captionStyle?.fontSize ?? 42,
+    bottomOffset: props.captionStyle?.bottomOffset ?? 80,
+    color: theme.textColor,
+    highlightColor: theme.captionHighlightColor,
+    backgroundColor: theme.captionBackgroundColor,
+    ...(zh ? { wordSeparator: "", fontFamily: theme.headingFont } : {}),
+    ...props.captionProps,
+  };
 
   return (
     <LanguageContext.Provider value={props.language || "en"}>
@@ -1128,14 +1145,14 @@ export const Explainer: React.FC<ExplainerProps> = (props) => {
           <Sequence key={cut.id} from={from} durationInFrames={duration}>
             {cut.scene_clock ? (
               <SceneClock points={cut.scene_clock}>
-                <SceneRenderer cut={cut} theme={theme} />
+                <SceneRenderer cut={cut} theme={theme} captionLook={captionLook} />
               </SceneClock>
             ) : cut.scene_offset_seconds ? (
               <Sequence from={-Math.round(cut.scene_offset_seconds * fps)}>
-                <SceneRenderer cut={cut} theme={theme} />
+                <SceneRenderer cut={cut} theme={theme} captionLook={captionLook} />
               </Sequence>
             ) : (
-              <SceneRenderer cut={cut} theme={theme} />
+              <SceneRenderer cut={cut} theme={theme} captionLook={captionLook} />
             )}
           </Sequence>
         );
@@ -1159,14 +1176,8 @@ export const Explainer: React.FC<ExplainerProps> = (props) => {
       {captions && captions.length > 0 && (
         <CaptionOverlay
           words={captions}
-          wordsPerPage={props.captionStyle?.wordsPerPage ?? 6}
-          fontSize={props.captionStyle?.fontSize ?? 42}
-          bottomOffset={props.captionStyle?.bottomOffset ?? 80}
-          color={theme.textColor}
-          highlightColor={theme.captionHighlightColor}
-          backgroundColor={theme.captionBackgroundColor}
-          {...(zh ? { wordSeparator: "", fontFamily: theme.headingFont } : {})}
-          {...props.captionProps}
+          {...captionLook}
+          stopsMs={cuts.filter((c) => c.type === "spoken_clip").map((c) => c.in_seconds * 1000)}
         />
       )}
 

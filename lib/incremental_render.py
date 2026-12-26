@@ -51,10 +51,10 @@ def _caption_pages(props: dict[str, Any]) -> list[tuple[int, int, list[dict[str,
             pages.append(words)
             words = []
     pages += [words] if words else []
-    spans = []
+    spans, stops = [], [c["in_seconds"] * 1000 for c in props.get("cuts") or [] if c.get("type") == "spoken_clip"]
     for i, page in enumerate(pages):
         start = page[0]["startMs"]
-        end = min(pages[i + 1][0]["startMs"] if i + 1 < len(pages) else math.inf, page[-1]["endMs"] + 700)
+        end = min(pages[i + 1][0]["startMs"] if i + 1 < len(pages) else math.inf, page[-1]["endMs"] + 700, *(s for s in stops if s > start))
         first = js_round(start / 1000 * FPS)
         spans.append((first, first + max(1, js_round((end - start) / 1000 * FPS)), page))
     return spans

@@ -1,6 +1,6 @@
 """Asset records, source labels, vetting and lint for online material (Phase 2, WS4).
 
-Every online asset (web page capture, sourced image, sourced clip) carries one record in the asset manifest. The same
+Every online asset (web page capture, sourced image or clip, a person speaking) carries one record in the asset manifest. The same
 record drives the on-screen label, the description's source list and ``sources.json``, so the three cannot disagree.
 
 Vetting: the owner looks at each asset on a contact sheet. An approval is bound to the file's SHA-256, so replacing or
@@ -17,7 +17,8 @@ from pathlib import Path
 from typing import Any
 
 # "ai_image" is not online material, but it needs the same label, approval and render block (lib/ai_illustration.py).
-ONLINE_ASSET_TYPES = {"web_evidence", "sourced_image", "sourced_clip", "ai_image"}
+SPOKEN_TYPES = {"spoken_clip", "spoken_quote"}  # real people's words, heard or on a card (lib/spoken_clips.py)
+ONLINE_ASSET_TYPES = {"web_evidence", "sourced_image", "sourced_clip", "ai_image"} | SPOKEN_TYPES
 EVIDENCE_VISUAL_TYPES = {"evidence_scene", "article_card", "quote_card", "social_post", "document_page"}
 APPROVAL_STATES = ("pending", "approved", "rejected")
 LABEL_MAX_CHARS = 90
@@ -55,6 +56,8 @@ def source_label(asset: dict[str, Any]) -> str:
         return "AI-made illustration, not a photo"
     if asset_type(asset) == "web_evidence":
         parts = [asset.get("outlet") or outlet_from_url(str(asset.get("source_url") or "")), _short_date(asset.get("published_at"))]
+    elif asset_type(asset) == "spoken_quote":
+        parts = [", ".join(x for x in (asset.get("event"), _short_date(asset.get("said_on"))) if x), asset.get("outlet")]
     else:
         parts = [asset.get("attribution") or outlet_from_url(str(asset.get("source_url") or "")), asset.get("license")]
     text = " · ".join(str(p).strip() for p in parts if p and str(p).strip())
@@ -78,6 +81,9 @@ def evidence_props(asset: dict[str, Any], spec: dict[str, Any], project_dir: Pat
     quote = str(asset.get("quote") or "")
     if spec.get("quote") and plain(spec["quote"]) not in quote:
         raise ValueError(f"{asset_id(asset)}: evidence_spec.quote is not part of the captured quote")
+    if asset_type(asset) == "spoken_quote":  # words without a picture; the file that was approved holds the text
+        return {"quote": plain(spec.get("quote") or "") or quote, "author": asset.get("speaker"), "outlet": asset.get("speaker_role"),
+                "date": _short_date(asset.get("said_on")), "label": source_label(asset), "record": str(_resolve(asset, project_dir).resolve())}
     # An article card shows the top of the page (masthead, headline); the other scenes show the crop around the quote.
     shown = {"path": asset["page_image_path"]} if kind == "article_card" and asset.get("page_image_path") else asset
     props = {
@@ -148,10 +154,11 @@ def build_vetting_sheet(asset_manifest: dict[str, Any], out_path: Path | str, pr
     """One phone-readable JPEG: numbered thumbnails with label, the line each supports and any warning.
 
     Returns the asset ids in number order, so "reject 3" maps back to an asset. ``first_number`` continues the numbering of an earlier sheet.
+    People speaking are left out: they have to be heard, on ``lib/approval_page.vetting_section``.
     """
     from PIL import Image, ImageDraw, ImageFont
 
-    assets = [a for a in asset_manifest.get("assets", []) if is_online(a)]
+    assets = [a for a in asset_manifest.get("assets", []) if is_online(a) and asset_type(a) not in SPOKEN_TYPES]
     if not assets:
         raise ValueError("no online assets to vet")
     cell_w, img_h, text_h, pad = 620, 349, 300, 20
@@ -219,7 +226,7 @@ def _thumbnail(path: Path, kind: str):
     from PIL import Image, ImageOps
 
     try:
-        if kind == "sourced_clip":
+        if kind in ("sourced_clip", "spoken_clip"):
             import subprocess
 
             raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", "1", "-i", str(path), "-frames:v", "1", "-f", "image2pipe",
@@ -248,7 +255,7 @@ def _wrap(draw, text: str, font, width: int) -> list[str]:
 def build_sources(asset_manifest: dict[str, Any]) -> list[dict[str, Any]]:
     """Entries for ``sources.json``: one per online asset, in manifest order."""
     keys = ("outlet", "title", "author", "published_at", "source_url", "archived_url", "retrieved_at", "rights_status",
-            "license", "attribution", "quote")
+            "license", "attribution", "quote", "speaker", "speaker_role", "event", "said_on", "corroborated_by")
     return [
         {"asset_id": asset_id(a), "asset_type": asset_type(a), "on_screen_label": source_label(a), **{k: a[k] for k in keys if a.get(k)}}
         for a in asset_manifest.get("assets", []) if is_online(a)
