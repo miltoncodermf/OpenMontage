@@ -93,7 +93,7 @@ def test_the_cut_holds_the_whole_sentence_and_nothing_else(recording, tmp_path):
     assert asset["before"].endswith("apps today.") and asset["after"] == "That makes stopping hard. Thank you all." and asset["context_source"] == "speech recognition"
     assert asset["title"] == "Jo Doe, U.S. Senate hearing, 15 Jan 2026" and asset["rights_status"] == "public_domain" and "levels" not in asset
     scene = sc.clip_cut(asset, "c1", 10.0)
-    assert scene["in_seconds"] == 10 and scene["clip"]["words"] == asset["words"] and scene["sourceLabel"] == "U.S. Senate · public domain"
+    assert scene["in_seconds"] == 10 and [w["word"] for w in scene["clip"]["words"]] == wanted and scene["clip"]["words"][-1]["pageBreakAfter"] and scene["sourceLabel"] == "U.S. Senate · public domain"
 
     official = _run(tmp_path, action="cut", recording=str(mp4), asset_id="again", start=spans[6][0], record={**RECORD, "before": "Many apps, Senator.", "after": "That is hard."}).data["asset"]
     assert (official["before"], official["after"], official["context_source"]) == ("Many apps, Senator.", "That is hard.", "transcript")

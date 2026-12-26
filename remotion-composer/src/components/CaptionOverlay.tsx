@@ -71,21 +71,16 @@ interface CaptionPage {
 
 function buildPages(words: WordCaption[], wordsPerPage: number): CaptionPage[] {
   const pages: CaptionPage[] = [];
-  let pageWords: WordCaption[] = [];
-  const flush = () => {
-    if (pageWords.length === 0) return;
-    pages.push({
-      words: pageWords,
-      startMs: pageWords[0].startMs,
-      endMs: pageWords[pageWords.length - 1].endMs,
-    });
-    pageWords = [];
-  };
-  for (const w of words) {
-    pageWords.push(w);
-    if (pageWords.length >= wordsPerPage || w.pageBreakAfter) flush();
-  }
-  flush();
+  let from = 0;
+  words.forEach((w, i) => {
+    if (!w.pageBreakAfter && i < words.length - 1) return;
+    // The words up to a break are spread evenly over their pages, so that none is left alone on the last one.
+    for (let left = i + 1 - from; left > 0; left = i + 1 - from) {
+      const page = words.slice(from, from + Math.ceil(left / Math.ceil(left / wordsPerPage)));
+      pages.push({ words: page, startMs: page[0].startMs, endMs: page[page.length - 1].endMs });
+      from += page.length;
+    }
+  });
   return pages;
 }
 

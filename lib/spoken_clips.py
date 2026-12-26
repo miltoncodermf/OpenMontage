@@ -296,7 +296,8 @@ def clip_cut(asset: dict[str, Any], cut_id: str, at: float = 0.0, project_dir: P
 
     clip = {"id": asset_id(asset), "speaker": asset["speaker"], "role": asset.get("speaker_role"),
             "event": ", ".join(str(asset[k]) for k in ("event", "place") if asset.get(k)), "date": _short_date(asset.get("said_on")),
-            "quote": " ".join(str(asset["quote"]).split()), "words": copy.deepcopy(asset["words"]),
+            "quote": " ".join(str(asset["quote"]).split()),
+            "words": [{**w, **({"pageBreakAfter": True} if w["word"].endswith((".", "?", "!", "…")) else {})} for w in asset["words"]],
             "width": asset.get("width"), "height": asset.get("height"), "levels": asset.get("levels"),
             "photo": {"src": full(photo), "label": source_label(photo), **_picture_size(full(photo))} if photo else None}
     seconds = int(float(asset["duration_seconds"]) * 30 + 0.01) / 30  # whole frames, so later scenes keep their frame

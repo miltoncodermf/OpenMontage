@@ -71,7 +71,7 @@ export const SpokenClip: React.FC<{ src: string; clip: SpokenClipSpec; label: st
   // The whole recording is always visible: nothing of it is cropped, whatever its shape.
   const boxWidth = Math.min(tall ? W : W * 0.7, (H - top - bottom - (tall ? 340 : 128) * u) * aspect);
   const boxHeight = boxWidth / aspect;
-  const textWidth = tall ? W - 120 * u : Math.max(boxWidth, 1240 * u);
+  const textWidth = tall ? W - 120 * u : Math.max(boxWidth, 1320 * u);
   const enter = interpolate(frame, [0, 0.25 * fps], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const words = clip.words.map((w, i, all) => ({ ...w, word: `${i ? "" : "“"}${w.word}${i < all.length - 1 ? "" : "”"}` }));
   const picture = (style: React.CSSProperties) =>
@@ -116,7 +116,7 @@ export const SpokenClip: React.FC<{ src: string; clip: SpokenClipSpec; label: st
         </div>
       </div>
       <CaptionOverlay words={words} {...look} />
-      <SourceLabel text={clip.photo ? `${label} | ${clip.photo.label}` : label} />
+      <SourceLabel text={clip.photo && clip.photo.label !== label ? `${label} | Photo: ${clip.photo.label}` : label} />
     </AbsoluteFill>
   );
 };
