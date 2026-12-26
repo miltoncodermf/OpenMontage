@@ -300,7 +300,9 @@ def clip_cut(asset: dict[str, Any], cut_id: str, at: float = 0.0, project_dir: P
             "words": [{**w, **({"pageBreakAfter": True} if w["word"].endswith((".", "?", "!", "…")) else {})} for w in asset["words"]],
             "width": asset.get("width"), "height": asset.get("height"), "levels": asset.get("levels"),
             "photo": {"src": full(photo), "label": source_label(photo), **_picture_size(full(photo))} if photo else None}
-    seconds = int(float(asset["duration_seconds"]) * 30 + 0.01) / 30  # whole frames, so later scenes keep their frame
+    # Tenths of a second are whole frames and whole milliseconds, so later scenes keep their picture and are not rendered again.
+    long, last = float(asset["duration_seconds"]), asset["words"][-1]["endMs"] / 1000 if asset["words"] else 0.0
+    seconds = tenths if (tenths := int(long * 10 + 0.01) / 10) >= last else int(long * 30 + 0.01) / 30
     return {"id": cut_id, "type": "spoken_clip", "source": full(asset), "in_seconds": round(at, 3), "out_seconds": round(at + seconds, 3),
             "sourceLabel": source_label(asset), "clip": {k: v for k, v in clip.items() if v}}
 

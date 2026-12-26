@@ -13,6 +13,7 @@ Every thumbnail and every title names the subject: a viewer who sees only one of
 Layouts: ``headline`` (``text``), ``figure`` (``figure`` and ``text``; put the subject between stars, it is drawn as large as the number), ``versus`` (``sides`` and optional ``text``), and ``split``:
 two real pictures side by side, ``text`` (the subject alone) across them and one word on each (``sides``). It takes
 ``"cuts": [left, right]`` instead of ``cut``, and optionally ``"at": [s, s]`` and ``"x": [0..1, 0..1]`` for the part to keep in view.
+``"paper": true`` sets dark words on a scene with a light background instead of white words over a dark shade; ``accent`` colours the starred ones.
 """
 
 from __future__ import annotations
@@ -141,7 +142,7 @@ def _still(props: dict[str, Any], option: dict[str, Any], size: tuple[int, int],
             if cut["graphic"].get("template") in ("globe", "map"):
                 content["names"] = False
         cut["graphic"] = {**cut["graphic"], "content": content, "thumbnail": True}
-    text = {k: option[k] for k in ("layout", "text", "figure", "sides", "side", "note") if option.get(k)}
+    text = {k: option[k] for k in ("layout", "text", "figure", "sides", "side", "note", "paper", "accent") if option.get(k)}
     if option["layout"] == "split":
         text["panels"] = [{"src": c["source"], "seconds": float(c.get("source_in_seconds") or 0) + float((option.get("at") or (1.0, 1.0))[i]),
                            "x": (option.get("x") or (0.5, 0.5))[i]} for i, c in enumerate(shown)]

@@ -51,6 +51,12 @@ def test_still_is_one_scene_without_small_print(tmp_path):
     assert "audio" not in job["props"] and job["props"]["overlays"][0]["thumbnail"]["text"] == "*El Niño* moved the rain"
 
 
+def test_a_scene_on_light_paper_can_have_dark_words(tmp_path):
+    job = _still(_props(), {**GOOD["thumbnails"][0], "paper": True, "accent": "#D9480F"}, (1280, 720), tmp_path / "a.jpg")
+    text = job["props"]["overlays"][0]["thumbnail"]
+    assert text["paper"] is True and text["accent"] == "#D9480F"
+
+
 def test_split_shows_two_real_pictures(tmp_path):
     props = _props()
     props["cuts"].append({"id": "d", "type": "video", "source": "dry.mp4", "in_seconds": 11, "out_seconds": 14, "source_in_seconds": 2, "sourceLabel": "REPRESENTATIONAL · NASA, 2015"})

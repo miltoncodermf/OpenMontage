@@ -15,6 +15,9 @@ export interface ThumbnailText {
   side?: "left" | "right";
   /** Small print, for a picture of another place or time. */
   note?: string;
+  /** Dark words for a scene on light paper. Without it the words are white over a dark shade. */
+  paper?: boolean;
+  accent?: string;
 }
 
 /** Two real pictures with one word on each and the subject across both: the contrast is the message. */
@@ -52,12 +55,13 @@ const Split: React.FC<ThumbnailText & { fontFamily?: string }> = ({ text = "", s
 };
 
 const YELLOW = "#FFD23F";
+const PAPER = "#F2E6DC";
 const COLOURS = ["#E8A33A", "#2F8FE8"];
 
 /** Words over one frame of the video, large enough to read in a phone feed. The bottom right stays free for the running time. */
 export const Thumbnail: React.FC<ThumbnailText & { fontFamily?: string }> = (props) => (props.layout === "split" ? <Split {...props} /> : <OneScene {...props} />);
 
-const OneScene: React.FC<ThumbnailText & { fontFamily?: string }> = ({ layout, text = "", figure, sides, side = "left", note, fontFamily }) => {
+const OneScene: React.FC<ThumbnailText & { fontFamily?: string }> = ({ layout, text = "", figure, sides, side = "left", note, paper, accent, fontFamily }) => {
   const { width: W, height: H } = useVideoConfig();
   const tall = H > W;
   const u = Math.min(W, H) / 1080;
@@ -69,20 +73,23 @@ const OneScene: React.FC<ThumbnailText & { fontFamily?: string }> = ({ layout, t
   const lines = layout === "versus" ? 1 : tall ? 4 : 3;
   const size = Math.min(layout === "figure" ? 118 * u : 215 * u, column / (longest * 1.08), (column * lines * 0.86) / Math.max(1, emWidth(plain) * 1.02));
   const number = figure ? Math.min(430 * u, column / (emWidth(figure) * 1.08)) : 0;
-  const font = { fontFamily, fontWeight: 800, lineHeight: 1.04, letterSpacing: chinese ? 0 : "-0.02em", textShadow: `0 ${5 * u}px ${26 * u}px rgba(0,0,0,0.65)` } as const;
+  const font = { fontFamily, fontWeight: 800, lineHeight: 1.04, letterSpacing: chinese ? 0 : "-0.02em", textShadow: paper ? `0 0 ${18 * u}px ${PAPER}, 0 0 ${8 * u}px ${PAPER}` : `0 ${5 * u}px ${26 * u}px rgba(0,0,0,0.65)` } as const;
+  const [ink, loudInk] = paper ? ["#12151C", accent || "#D9480F"] : ["#FFFFFF", YELLOW];
   // Under a big number the starred words, normally the subject, get a line of their own that is as loud as the number.
   const loud = (part: string) => Math.min(330 * u, column / (emWidth(part) * 1.06));
   const words = text.split("*").map((part, i) => (
-    <span key={i} style={{ color: i % 2 ? YELLOW : "#FFFFFF", ...(i % 2 && layout === "figure" ? { display: "block", fontSize: loud(part), lineHeight: 1, whiteSpace: "nowrap" } : {}) }}>{part}</span>
+    <span key={i} style={{ color: i % 2 ? loudInk : ink, ...(i % 2 && layout === "figure" ? { display: "block", fontSize: loud(part), lineHeight: 1, whiteSpace: "nowrap" } : {}) }}>{part}</span>
   ));
   const shade = tall || layout === "versus" ? "to bottom" : side === "left" ? "to right" : "to left";
+  // On paper the scene starts where the words end: a big number with its line below it is wider than a headline.
+  const solid = layout === "figure" ? 47 : 35;
 
   return (
     <AbsoluteFill>
-      <AbsoluteFill style={{ background: `linear-gradient(${shade}, rgba(5,10,18,0.86) 0%, rgba(5,10,18,0.62) 34%, rgba(5,10,18,0) 62%)` }} />
+      <AbsoluteFill style={{ background: paper ? `linear-gradient(${shade}, ${PAPER} 0%, ${PAPER} ${solid}%, ${PAPER}00 ${solid + 14}%)` : `linear-gradient(${shade}, rgba(5,10,18,0.86) 0%, rgba(5,10,18,0.62) 34%, rgba(5,10,18,0) 62%)` }} />
       <div style={{ position: "absolute", top: tall || layout === "versus" ? 70 * u : 0, bottom: tall || layout === "versus" ? undefined : 0, width: column, display: "flex", flexDirection: "column", justifyContent: "center",
         ...(tall || layout === "versus" ? { left: (W - column) / 2, alignItems: "center", textAlign: "center" as const } : { [side]: W * 0.045 }) }}>
-        {figure ? <div style={{ ...font, fontSize: number, color: YELLOW, lineHeight: 0.95, whiteSpace: "nowrap" }}>{figure}</div> : null}
+        {figure ? <div style={{ ...font, fontSize: number, color: loudInk, lineHeight: 0.95, whiteSpace: "nowrap" }}>{figure}</div> : null}
         <div style={{ ...font, fontSize: size, textWrap: "balance" }}>{words}</div>
       </div>
       {layout === "versus" && sides ? sides.map((s, i) => (
