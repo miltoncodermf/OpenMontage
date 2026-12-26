@@ -11,6 +11,7 @@ reject or what the video does not say. No AI service is called.
             "source_names": {"example.org": "Example Institute"},                       # optional, for sources without a name
             "sources": ["NOAA winter outlook: https://..."],                             # optional, shown but not in the fact sheet
             "credits": ["Globe: NASA Blue Marble"], "notes": ["The narration is an AI voice."],
+            "photos_in_comment": True,                                                   # optional, when many photos make the description too long
             "translation": ["...", ...],                                                 # one entry per spoken sentence
             "clips": {"clip-senate": "..."}}                                             # translation of each spoken clip, by scene id
     write_package(props, spec, "projects/<id>/exports/youtube", asset_manifest, fact_sheet)
@@ -35,7 +36,7 @@ from lib.thumbnails import _known_numbers, _numbers, names_subject
 from tools.subtitle.subtitle_gen import SubtitleGen
 
 # YouTube's own limits (support.google.com/youtube/answer/9884579, developers.google.com/youtube/v3/docs/videos).
-MAX_TITLE, MAX_DESCRIPTION, MAX_TAGS, MAX_TAG = 100, 5000, 500, 100
+MAX_TITLE, MAX_DESCRIPTION, MAX_TAGS, MAX_TAG, MAX_COMMENT = 100, 5000, 500, 100, 10000
 MIN_CHAPTERS, MIN_CHAPTER_SECONDS = 3, 10
 # Ours: what a phone shows without cutting or hurrying.
 SEARCH_PREVIEW, MAX_CHAPTER_TITLE, MAX_HASHTAGS = 150, 50, 5
@@ -195,7 +196,9 @@ def sources(props: dict[str, Any], spec: dict[str, Any], manifest: dict[str, Any
         if asset_type(a) in ("web_evidence", "spoken_quote"):
             said.setdefault(url, f"{source_label(a)}: {url}")
         else:
-            media.setdefault(url, f"“{a.get('title') or 'Untitled'}”, {a.get('attribution') or outlet_from_url(url)} ({a.get('license') or 'licence not recorded'}): {url}")
+            title = str(a.get("title") or "Untitled")
+            title = title if len(title) <= 80 else title[:79].rstrip() + "…"
+            media.setdefault(url, f"“{title}”, {a.get('attribution') or outlet_from_url(url)} ({a.get('license') or 'licence not recorded'}): {url}")
     for f in facts.get("facts", []):
         ref = f.get("source_ref")
         url = f.get("source_url") or (ref.get("url") if isinstance(ref, dict) else "") or ""
@@ -206,8 +209,20 @@ def sources(props: dict[str, Any], spec: dict[str, Any], manifest: dict[str, Any
     return [*said.values(), *(spec.get("sources") or [])], [*media.values(), *(spec.get("credits") or [])]
 
 
+def first_comment(props: dict[str, Any], manifest: dict[str, Any]) -> str:
+    """The makers of the photos, for the owner to post and pin under the video when ``photos_in_comment`` is set."""
+    return "\n".join(["Photos in this video", *_photo_lines(props, manifest)]) + "\n"
+
+
+def _photo_lines(props: dict[str, Any], manifest: dict[str, Any]) -> list[str]:
+    return sources(props, {}, {"assets": [a for a in manifest.get("assets", []) if asset_type(a) == "sourced_image"]}, {})[1]
+
+
 def description(props: dict[str, Any], spec: dict[str, Any], manifest: dict[str, Any] | None = None, facts: dict[str, Any] | None = None) -> str:
     said, media = sources(props, spec, manifest or {}, facts or {})
+    if spec.get("photos_in_comment"):
+        photos = set(_photo_lines(props, manifest or {}))
+        media = [m for m in media if m not in photos] + ["Photos: who took them, their licences and links are in the first comment."]
     if any(asset_type(a) == "spoken_clip" and rights(a) == "fair_use" for a in _shown(props, manifest or {})):
         media.append("Fair-use excerpts are short pieces shown for comment and education; they belong to their owners.")
     parts = [spec["intro"].strip()]
@@ -301,7 +316,10 @@ def problems_in(props: dict[str, Any], spec: dict[str, Any], manifest: dict[str,
     if not found:
         text = description(props, spec, manifest, facts)
         if len(text) > MAX_DESCRIPTION:
-            problems.append(f"description: {len(text)} characters, YouTube takes {MAX_DESCRIPTION}")
+            many = " (photos_in_comment moves the photo credits to the first comment)" if len(_photo_lines(props, manifest or {})) > 12 and not spec.get("photos_in_comment") else ""
+            problems.append(f"description: {len(text)} characters, YouTube takes {MAX_DESCRIPTION}{many}")
+        if spec.get("photos_in_comment") and (n := len(first_comment(props, manifest or {}))) > MAX_COMMENT:
+            problems.append(f"first comment: {n} characters, YouTube takes {MAX_COMMENT}")
         problems += [f"{where}: YouTube refuses < and >" for where, t in (("title", title), ("description", text)) if re.search("[<>]", t)]
         known = _known_numbers(props)
         for where, t in (("title", title), ("intro", intro), *((f"chapter {c['title']!r}", c["title"]) for c in spec.get("chapters") or [])):
@@ -319,12 +337,14 @@ def problems_in(props: dict[str, Any], spec: dict[str, Any], manifest: dict[str,
 
 def write_package(props: dict[str, Any], spec: dict[str, Any], out_dir: Path | str, manifest: dict[str, Any] | None = None,
                   facts: dict[str, Any] | None = None, spans: list[tuple[float, float]] | None = None) -> dict[str, Path]:
-    """Five files, each to paste or upload as it is. Nothing is written while a problem is left."""
+    """Five files (six with ``photos_in_comment``), each to paste or upload as it is. Nothing is written while a problem is left."""
     if problems := problems_in(props, spec, manifest, facts, spans):
         raise ValueError("; ".join(problems))
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     texts = {"title.txt": spec["title"] + "\n", "description.txt": description(props, spec, manifest, facts), "tags.txt": ", ".join(spec["tags"]) + "\n"}
+    if spec.get("photos_in_comment"):
+        texts["first-comment.txt"] = first_comment(props, manifest or {})
     for language, cues in subtitles(props, spec["translation"], spans, spec.get("clips")).items():
         texts[FILES[language]] = SubtitleGen()._render_srt(cues)
     for name, text in texts.items():

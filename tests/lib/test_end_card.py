@@ -48,6 +48,30 @@ def test_lists_what_is_used_once():
     assert ec.EARTH.is_file()
 
 
+def test_a_source_is_named_once_however_the_scenes_word_it():
+    def g(source):
+        return {"id": "g", "type": "graphic_scene", "source": "", "in_seconds": 0, "out_seconds": 1, "graphic": {"template": "map", "source": source, "content": {}}}
+    lines = ("TechCrunch, 30 Sep 2025; NPR, 24 Mar 2026", "The company's own papers, quoted by NPR, 11 Oct 2024", "LMU Munich, 60 people, 2023", "LMU Munich, 60 people, words translated, 2023",
+             "Example Institute, read 26 Dec 2026", "This video's own clock")
+    page = {"asset_id": "p", "asset_type": "web_evidence", "path": "/x/p.txt", "outlet": "The company, quoted by NPR", "source_url": "https://npr.org/a", "published_at": "2024-10-11"}
+    card = {"id": "p", "type": "quote_card", "source": "", "in_seconds": 1, "out_seconds": 2, "evidence": {"record": "/x/p.txt"}}
+    facts = {"facts": [{"fact_id": "f", "claim": "c", "outlet": "NPR", "source_ref": {"url": "https://npr.org/a"}, "published_at": "2024-10", "corroborated_by": ["https://second.example/a"]}]}
+    c = ec.build_credits({"cuts": [card, *map(g, lines)]}, {"assets": [page]}, facts, second_sources=False)
+    assert c["problems"] == [] and {r["name"]: r["detail"] for r in c["sources"]} == {
+        "NPR": "The company · The company's own papers · 11 Oct 2024, 24 Mar 2026", "TechCrunch": "30 Sep 2025", "LMU Munich": "60 people · 2023", "Example Institute": "checked 26 Dec 2026"}
+
+
+def test_the_makers_of_many_photos_are_named_together():
+    photos = [{"asset_id": f"p{i}", "asset_type": "sourced_image", "path": f"/x/p{i}.jpg", "title": f"Photo {i}", "source_url": f"https://photos.example/{i}", "attribution": f"Maker {i % 15}",
+               "license": "CC BY 2.0" if i else "CC BY-SA 4.0"} for i in range(20)]
+    cut = {"id": "wall", "type": "graphic_scene", "source": "", "in_seconds": 0, "out_seconds": 5, "graphic": {"template": "print", "source": "Maker 1 · CC BY 2.0", "content": {"images": [{"src": p["path"]} for p in photos]}}}
+    c = ec.build_credits({"cuts": [cut]}, {"assets": photos})
+    assert c["sources"] == [] and c["problems"] == []
+    assert [(r["name"], len(r["by"].split(", ")), len(r["urls"])) for r in c["media"]] == [("Photos, CC BY-SA 4.0", 1, 1), ("Photos, CC BY 2.0", 12, 16), ("Photos, CC BY 2.0", 3, 3)]
+    assert ec.end_cards(c)[0]["graphic"]["content"]["dense"] and ec.end_card_problems(ec.add_end_card({"cuts": [cut]}, c), c) == []
+    assert "names a photo" in ec.build_credits({"cuts": [cut]}, {"assets": []})["problems"][0]
+
+
 def test_undated_page_shows_when_it_was_checked():
     facts = {"facts": [{**FACTS["facts"][1], "source_ref": {"kind": "url", "url": "https://x.org/b"}, "outlet": "X Institute"}]}
     row = ec.build_credits({"cuts": []}, {}, facts)["sources"][0]

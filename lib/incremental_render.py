@@ -1,8 +1,10 @@
 """Render only the scenes that changed (Explainer composition).
 
 The timeline is split where scenes start. Each part is stored under a hash of everything that can change its pixels: the
-scenes, overlays and caption pages on screen in that range, the files they use, the theme, the position in the video and
-the renderer's own source. Parts that are already stored are reused; the rest are rendered and joined without re-encoding.
+scenes, overlays and caption pages on screen in that range, the files they use, the theme and the renderer's own source.
+Parts that are already stored are reused; the rest are rendered and joined without re-encoding. A scene that only moved,
+because something was put in or taken out before it, is reused too: move by tenths of a second, which are whole frames and
+whole milliseconds. Scenes that let the moving background through also depend on their position in the video.
 The sound is one separate track, so a new voice take or music level does not touch the picture.
 """
 
@@ -78,6 +80,23 @@ def _files(value: Any, roots: list[Path], cache: dict[Path, str]) -> dict[str, s
     return found
 
 
+# These fill the whole frame themselves, so they look the same wherever they are in the video.
+_FILL_THE_FRAME = {"graphic_scene", "image", "video", "spoken_clip", "quote_card", "article_card", "document_page", "evidence_scene", "social_post", "app_scene"}
+
+
+def _from(start: int, item: dict[str, Any]) -> dict[str, Any]:
+    """A scene or overlay with its place in frames from ``start``."""
+    a, b = _span(item)
+    return {**{k: v for k, v in item.items() if k not in ("in_seconds", "out_seconds")}, "frames": [a - start, b - start], "seconds": round(float(item["out_seconds"] - item["in_seconds"]), 3)}
+
+
+def _page_from(start: int, page: tuple[int, int, list[dict[str, Any]]]) -> list[Any]:
+    first, end, words = page
+    ms = start * 1000 / FPS
+    at = lambda t: round(t - ms, 2) + 0.0  # never -0.0, which is written differently
+    return [first - start, end - start, [{**w, "startMs": at(w["startMs"]), "endMs": at(w["endMs"])} for w in words]]
+
+
 def plan_parts(props: dict[str, Any], roots: list[Path], look: dict[str, Any]) -> list[dict[str, Any]]:
     """``{"from", "to", "key", "cuts"}`` for every stretch between two scene starts. ``props`` are the staged props."""
     frames, cache = total_frames(props), {}
@@ -89,8 +108,12 @@ def plan_parts(props: dict[str, Any], roots: list[Path], look: dict[str, Any]) -
     edges = sorted({0, frames, *(a for a, _, _ in cuts if 0 < a < frames)})
     parts = []
     for a, b in zip(edges, edges[1:]):
-        shown = {name: [x for s, e, x in items if s < b and e > a] for name, items in (("cuts", cuts), ("overlays", overlays), ("captions", pages))}
-        spec = {"range": [a, b], "shared": shared, "look": look, "rtl": rtl, **shown}
+        shown = {name: [x for s, e, x in items if s < b and e > a] for name, items in (("cuts", cuts), ("overlays", overlays))}
+        shown["pages"] = [x for x in pages if x[0] < b and x[1] > a]
+        alone = any(s <= a and e >= b for s, e, _ in cuts) and all(c.get("type") in _FILL_THE_FRAME for c in shown["cuts"])
+        spec = {"frames": b - a, "shared": shared, "look": look, "rtl": rtl, "cuts": [_from(a, x) for x in shown["cuts"]],
+                "overlays": [_from(a, x) for x in shown["overlays"]], "captions": [_page_from(a, x) for x in shown["pages"]],
+                "at": None if alone else a}
         spec["files"] = _files([shown["cuts"], shown["overlays"], shared], roots, cache)
         key = hashlib.sha256(json.dumps(spec, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:24]
         parts.append({"from": a, "to": b, "key": key, "cuts": [c.get("id") for c in shown["cuts"]]})

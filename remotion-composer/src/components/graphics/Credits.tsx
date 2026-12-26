@@ -40,12 +40,17 @@ export const Credits: React.FC<{ content: CreditsContent; accent: string; headin
             <div style={{ height: 5 * u, width: `${100 * go(0.05, 0.7)}%`, background: accent, borderRadius: 3 * u, marginBottom: 20 * u }} />
             {s.rows.map((r, i) => {
               const p = go(0.15 + 0.09 * n++);
-              return (
+              const more = [r.by, r.detail].filter(Boolean).join(" · ");
+              return c.dense ? (
+                <div key={i} style={{ marginBottom: 14 * u, opacity: p, transform: `translateY(${(1 - p) * 18 * u}px)`, fontSize: 27 * u, lineHeight: 1.32, color: "#C3CAD6" }}>
+                  <span style={{ fontWeight: 700, color: "#FFFFFF" }}>{r.name}</span>{more && `\u2002${more}`}
+                </div>
+              ) : (
                 <div key={i} style={{ display: "flex", alignItems: "center", gap: 22 * u, marginBottom: 18 * u, opacity: p, transform: `translateY(${(1 - p) * 18 * u}px)` }}>
                   {r.picture && <Picture picture={r.picture} u={u} />}
                   <div style={{ minWidth: 0 }}>
                     <div style={{ ...twoLines, fontWeight: 700, fontSize: 32 * u, lineHeight: 1.16 }}>{r.name}</div>
-                    <div style={{ ...twoLines, fontWeight: 500, fontSize: 27 * u, lineHeight: 1.3, color: "#C3CAD6" }}>{[r.by, r.detail].filter(Boolean).join(" · ")}</div>
+                    <div style={{ ...twoLines, fontWeight: 500, fontSize: 27 * u, lineHeight: 1.3, color: "#C3CAD6" }}>{more}</div>
                   </div>
                 </div>
               );

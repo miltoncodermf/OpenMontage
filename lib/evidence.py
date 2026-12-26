@@ -67,12 +67,15 @@ def source_label(asset: dict[str, Any]) -> str:
 
 
 def _short_date(value: Any) -> str:
+    """"8 Dec 2025"; a source that gives only a month or a year keeps that: "Dec 2025", "2025"."""
     raw = str(value or "")[:10]
-    try:
-        t = time.strptime(raw, "%Y-%m-%d")
-    except ValueError:
-        return ""
-    return f"{t.tm_mday} {time.strftime('%b %Y', t)}"
+    for form, shown in (("%Y-%m-%d", "%b %Y"), ("%Y-%m", "%b %Y"), ("%Y", "%Y")):
+        try:
+            t = time.strptime(raw, form)
+        except ValueError:
+            continue
+        return (f"{t.tm_mday} " if form == "%Y-%m-%d" else "") + time.strftime(shown, t)
+    return ""
 
 
 def evidence_props(asset: dict[str, Any], spec: dict[str, Any], project_dir: Path | str | None = None,
@@ -110,6 +113,8 @@ def evidence_props(asset: dict[str, Any], spec: dict[str, Any], project_dir: Pat
         "handle": spec.get("handle"),
         **extra,
     }
+    if props["image"].endswith(".txt"):  # the words alone, without a picture of the page
+        props["record"] = props.pop("image")
     return {k: v for k, v in props.items() if v not in (None, "")}
 
 

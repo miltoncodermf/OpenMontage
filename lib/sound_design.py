@@ -304,11 +304,17 @@ def mix(props: dict[str, Any], voice: Path | str, music: Path | str | None, out:
     with tempfile.TemporaryDirectory() as tmp:
         raw = Path(tmp) / "raw.wav"
         _write(raw, total * 0.5)
-        push, limit = TARGET_LUFS - measure(raw)["integrated_lufs"], "alimiter=limit=0.8:attack=2:release=60:level=0"
-        _write(out, total * 0.5, f"volume={push:.2f}dB,{limit}")
+        push, ceiling = TARGET_LUFS - measure(raw)["integrated_lufs"], 0.8
+        master = lambda: _write(out, total * 0.5, f"volume={push:.2f}dB,alimiter=limit={ceiling:.3f}:attack=2:release=60:level=0")
+        master()
         # The limiter takes a little loudness away; give it back once.
         if (short := TARGET_LUFS - measure(Path(out))["integrated_lufs"]) > 0.3:
-            _write(out, total * 0.5, f"volume={push + short:.2f}dB,{limit}")
+            push += short
+            master()
+        # Between two samples the wave can rise above the limit; then a second pass with a lower one.
+        if (peak := measure(Path(out))["true_peak_dbtp"]) > -1.1:
+            ceiling *= 10 ** ((-1.4 - peak) / 20)
+            master()
     return {"output": str(out), "seconds": round(seconds, 2), "effects": len(effects), "effects_per_minute": round(len(effects) / seconds * 60, 1),
             "music_below_voice_db": margin and round(margin, 1), "loudest_effect_below_voice_db": loudest and round(loudest, 1),
             "spoken_clips": len(clips), "silent_clips": silent_clips,

@@ -148,7 +148,7 @@ export interface BrainContent {
 
 /** Closing screen, filled by lib/end_card.py. `by` names the maker and is never translated. */
 export interface CreditRow { name: string; by?: string; detail?: string; picture?: { src: string; seconds: number } }
-export interface CreditsContent { sections: { kind: "sources" | "media"; rows: CreditRow[] }[]; note?: string }
+export interface CreditsContent { sections: { kind: "sources" | "media"; rows: CreditRow[] }[]; dense?: boolean; note?: string }
 
 export type GraphicSpec = {
   source?: string;

@@ -39,6 +39,30 @@ def test_only_what_is_on_screen_counts(tmp_path):
     assert _changed(tmp_path, lambda p: (tmp_path / "1.mp4").write_bytes(b"new")) == [1]
 
 
+def test_a_scene_that_only_moved_is_not_rendered_again(tmp_path):
+    for i in range(3):
+        (tmp_path / f"{i}.mp4").write_bytes(b"old")
+
+    def moved(by, change=None):
+        p = _props()
+        for x in p["cuts"][1:] + p["overlays"]:
+            x["in_seconds"], x["out_seconds"] = round(x["in_seconds"] + by, 3), round(x["out_seconds"] + by, 3)
+        p["cuts"][0]["out_seconds"] = p["cuts"][1]["in_seconds"]
+        p["captions"][7]["pageBreakAfter"] = True  # the end of a sentence
+        for w in p["captions"][8:]:
+            w["startMs"], w["endMs"] = w["startMs"] + round(by * 1000), w["endMs"] + round(by * 1000)
+        for c in p["cuts"]:
+            c.update(change or {})
+        return [part["key"] for part in plan_parts(p, [tmp_path], {})]
+    still, later = moved(0), moved(7.3)
+    assert later[1:] == still[1:] and later[0] != still[0]
+    assert len(set(still)) == 3
+    padded = {**_props(), "tailPaddingSeconds": 1}  # an empty second at the end shows the moving background too
+    assert plan_parts(padded, [tmp_path], {})[2]["key"] != still[2]
+    # Text over the moving background of the composition does depend on the time.
+    assert moved(7.3, {"type": "text_card"})[2] != moved(0, {"type": "text_card"})[2]
+
+
 def test_caption_pages_match_the_composition():
     words = [{"word": "a", "startMs": 0, "endMs": 400}, {"word": "b.", "startMs": 400, "endMs": 800, "pageBreakAfter": True},
              {"word": "c", "startMs": 3000, "endMs": 3300}]

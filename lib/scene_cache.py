@@ -97,7 +97,7 @@ def renderer_version(composer_dir: Optional[Path] = None) -> str:
     src = root / "src"
     if src.is_dir():
         for f in sorted(src.rglob("*")):
-            if f.is_file() and f.suffix in {".ts", ".tsx", ".css", ".json"}:
+            if f.is_file() and f.suffix in {".ts", ".tsx", ".css", ".json"} and f.name != "Thumbnail.tsx":  # stills only, never in a video
                 h.update(str(f.relative_to(src)).encode())
                 h.update(f.read_bytes())
     pkg = root / "package.json"

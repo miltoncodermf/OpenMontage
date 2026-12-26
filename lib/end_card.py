@@ -19,13 +19,16 @@ from lib.research_contract import SOURCED_ASSET_TYPES
 
 NAME_CHARS = 70
 LINE_EM = 22  # width of a name on one line of the card; a Chinese character is 1
+DENSE_EM = 27  # the same in small type, where a row is one running text
 COLUMN = {"wide": 800, "tall": 1460}  # room for rows, in pixels of a 1080 screen; a tall card stacks both lists
 HEADING = 115
+MANY = 12  # more sources or more photos than this: small type, and the makers of the photos are named together
 EARTH = Path(__file__).resolve().parents[1] / "remotion-composer/src/components/graphics/earth/earth-blue-marble.jpg"
 _MONTH = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*"
 _DATE = re.compile(rf"(?:^|,\s*|\s+)((?:\d{{1,2}}\s+)?(?:{_MONTH}\s+)?(?:19|20)\d\d)$")
 _IMAGE_CREDIT = re.compile(r"(?:^|\.\s+)((?:Earth )?image): (.+)$", re.I)
-_DRAWN = re.compile(r"^Illustration(?:, not to scale)?\.?$", re.I)
+_DRAWN = re.compile(r"^(?:Illustration(?:, not to scale)?\.?|This video\b.*)$", re.I)
+_PHOTO_LABEL = re.compile(r"·\s*(?:CC0|CC BY[-\w. ]*|public domain)$|^photos? by ", re.I)
 
 
 # --------------------------------------------------------------------------- what the video used
@@ -62,12 +65,13 @@ def _strings(node: Any) -> list[str]:
 # --------------------------------------------------------------------------- the two lists
 
 def build_credits(props: dict[str, Any], asset_manifest: dict[str, Any], fact_sheet: dict[str, Any] | None = None, *,
-                  outlets: dict[str, str] | None = None, fact_ids: set[str] | None = None) -> dict[str, Any]:
+                  outlets: dict[str, str] | None = None, fact_ids: set[str] | None = None, second_sources: bool = True) -> dict[str, Any]:
     """``{"sources", "media", "problems"}``; rows are ``{name, by, detail, picture, urls}``.
 
     ``outlets`` names the publisher of a website, for example ``{"wmo.int": "World Meteorological Organization"}``; a fact can
-    carry its own ``outlet``. ``fact_ids`` limits the facts, for a short that uses only some of them. Build from the props in
-    the original language, before they are translated.
+    carry its own ``outlet``. ``fact_ids`` limits the facts, for a short that uses only some of them. ``second_sources=False``
+    leaves pages that only confirm a fact to the description, for a video with a long list. Build from the props in the
+    original language, before they are translated.
     """
     cuts = [c for c in props["cuts"] if not _is_card(c)]
     used, problems = _used_assets(cuts, asset_manifest.get("assets", []))
@@ -82,13 +86,17 @@ def build_credits(props: dict[str, Any], asset_manifest: dict[str, Any], fact_sh
             if value and value not in row[key]:
                 row[key].append(value)
 
+    photos: list[str] = []
     for a, cut in used:
         url = str(a.get("source_url") or "")
         if asset_type(a) == "web_evidence":
-            cite(str(a.get("outlet") or outlet_from_url(url)), _short_date(a.get("published_at")), url=url)
+            whose, _, outlet = str(a.get("outlet") or outlet_from_url(url)).rpartition(", quoted by ")
+            outlet, _, read = outlet.partition(", read ")
+            cite(outlet, f"checked {read}" if read else _short_date(a.get("published_at")), whose, url)
         elif asset_type(a) == "spoken_quote":
             cite(str(a.get("outlet") or outlet_from_url(url)), _short_date(a.get("said_on")), url=url)
         elif asset_type(a) in SOURCED_ASSET_TYPES:
+            photos += [asset_id(a)] if asset_type(a) == "sourced_image" else []
             if not a.get("attribution") or not a.get("license"):
                 problems.append(f"{asset_id(a)}: the record has no {'attribution' if not a.get('attribution') else 'license'}")
             # Two shots of one film are one credit.
@@ -98,7 +106,7 @@ def build_credits(props: dict[str, Any], asset_manifest: dict[str, Any], fact_sh
                 **({} if asset_type(a) == "spoken_clip" and not a.get("width") else {"picture": {
                     "src": cut.get("source") or a["path"],
                     "seconds": 0 if asset_type(a) == "sourced_image" else round(float(cut.get("source_in_seconds") or 0) + 1, 2)}}),
-                "urls": [url] if url else []})
+                "urls": [url] if url else [], **({"photo": True} if asset_type(a) == "sourced_image" else {})})
 
     undated = []
     for cut in cuts:
@@ -111,12 +119,23 @@ def build_credits(props: dict[str, Any], asset_manifest: dict[str, Any], fact_sh
             media.setdefault(("", image[2]), row)
         if not line or _DRAWN.match(line):
             continue
-        date = _DATE.search(line)
-        name, _, about = (line[: date.start()] if date else line).partition(", ")
-        if date:
-            cite(name, _tidy_date(date[1]), about)
-        else:
-            undated.append((name, about))
+        if _PHOTO_LABEL.search(line):  # the photo is in the other list, from its record
+            if not photos:
+                problems.append(f"{cut.get('id')}: {line!r} names a photo that is not in the asset manifest")
+            continue
+        for part in line.split("; "):
+            date = _DATE.search(part)
+            said = part[: date.start()] if date else part
+            if ", quoted by " in said:
+                about, _, name = said.partition(", quoted by ")
+            else:
+                name, _, about = said.partition(", ")
+            if not date:
+                undated.append((name, about))
+            elif about == "read":  # the day somebody looked at a page that has no date
+                cite(name, f"checked {_tidy_date(date[1])}")
+            else:
+                cite(name, _tidy_date(date[1]), about)
 
     for fact in (fact_sheet or {}).get("facts", []):
         if fact_ids is not None and fact["fact_id"] not in fact_ids:
@@ -126,7 +145,7 @@ def build_credits(props: dict[str, Any], asset_manifest: dict[str, Any], fact_sh
         checked = _short_date(fact.get("retrieved_at"))
         first = str(ref.get("url") or fact.get("source_url") or "")
         others = [u for u in fact.get("corroborated_by") or [] if str(u).startswith("http")]
-        for url in [first, *others]:
+        for url in [first, *(others if second_sources else [])]:
             host = outlet_from_url(url)
             name = (fact.get("outlet") if url == first else "") or names.get(host)
             if not name and host:
@@ -139,9 +158,27 @@ def build_credits(props: dict[str, Any], asset_manifest: dict[str, Any], fact_sh
         if not any(known in name.casefold() for known in sources):
             cite(name, about=about)
 
-    rows = [{"name": _shorten(r["name"]), "by": "", "detail": " · ".join([*r["about"], ", ".join(_dates(r["dates"]))]).strip(" ·"), "urls": r["urls"]}
+    rows = [{"name": _shorten(r["name"]), "by": "", "detail": " · ".join([*_once(r["about"]), ", ".join(_dates(r["dates"]))]).strip(" ·"), "urls": r["urls"]}
             for r in sources.values()]
-    return {"sources": rows, "media": list(media.values()), "problems": list(dict.fromkeys(problems))}
+    shown = list(media.values())
+    if len(photos) > MANY:
+        stills = [m for m in shown if m.get("photo")]
+        shown = [m for m in shown if not m.get("photo")] + _by_licence(stills)
+    return {"sources": rows, "media": [{k: v for k, v in m.items() if k != "photo"} for m in shown], "problems": list(dict.fromkeys(problems))}
+
+
+def _by_licence(photos: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Their makers in one list for each licence. Titles and links are in the description of the video."""
+    groups: dict[str, dict[str, list[str]]] = {}
+    for p in photos:
+        groups.setdefault(p["detail"], {}).setdefault(p["by"], []).extend(p["urls"])
+    rows = []
+    for licence, makers in groups.items():
+        names = list(makers)
+        for i in range(0, len(names), MANY):
+            part = names[i: i + MANY]
+            rows.append({"name": f"Photos, {licence}", "by": ", ".join(part), "detail": "", "urls": [u for n in part for u in makers[n]]})
+    return rows
 
 
 def _shorten(name: str) -> str:
@@ -150,6 +187,11 @@ def _shorten(name: str) -> str:
 
 def _tidy_date(text: str) -> str:
     return re.sub(_MONTH, lambda m: m[0][:3], text)
+
+
+def _once(about: list[str]) -> list[str]:
+    """"60 people" is enough when "60 people, words translated" says the same and more."""
+    return [a for a in about if not any(a.startswith(f"{o},") for o in about)]
 
 
 def _dates(dates: list[str]) -> list[str]:
@@ -173,21 +215,23 @@ def _is_card(cut: dict[str, Any]) -> bool:
     return (cut.get("graphic") or {}).get("template") == "credits"
 
 
-def _height(row: dict[str, Any]) -> int:
+def _height(row: dict[str, Any], dense: bool = False) -> int:
     from lib.localized_version import _width
 
+    if dense:
+        return 14 + 36 * math.ceil(_width("  ".join(filter(None, (row["name"], row["by"], row["detail"])))) / DENSE_EM)
     return 20 + 36 * (min(2, math.ceil(_width(row["name"]) / LINE_EM)) + bool(row["by"] or row["detail"]))
 
 
-def _split(rows: list[dict[str, Any]], room: int) -> list[list[dict[str, Any]]]:
+def _split(rows: list[dict[str, Any]], room: int, dense: bool = False) -> list[list[dict[str, Any]]]:
     pages: list[list[dict[str, Any]]] = []
     left = 0
     for row in rows:
-        if not pages or _height(row) > left:
+        if not pages or _height(row, dense) > left:
             pages.append([])
             left = room
         pages[-1].append(row)
-        left -= _height(row)
+        left -= _height(row, dense)
     return pages
 
 
@@ -196,18 +240,19 @@ def end_cards(credits: dict[str, Any], *, tall: bool = False, note: str = "") ->
     lists = [(kind, credits[kind]) for kind in ("sources", "media") if credits[kind]]
     if not lists:
         raise ValueError("nothing to credit: no source, clip or picture in this video")
+    dense = len(credits["sources"]) > MANY or any(len(r.get("by") or "") > NAME_CHARS for r in credits["media"])
     if tall:
         room = COLUMN["tall"] - HEADING * len(lists)
-        tagged = _split([{**r, "kind": kind} for kind, rows in lists for r in rows], room)
+        tagged = _split([{**r, "kind": kind} for kind, rows in lists for r in rows], room, dense)
         pages = [[(kind, [r for r in page if r["kind"] == kind]) for kind in ("sources", "media")] for page in tagged]
     else:
-        columns = [(kind, _split(rows, COLUMN["wide"])) for kind, rows in lists]
+        columns = [(kind, _split(rows, COLUMN["wide"], dense)) for kind, rows in lists]
         pages = [[(kind, parts[i] if i < len(parts) else []) for kind, parts in columns] for i in range(max(len(p) for _, p in columns))]
     cards, at = [], 0.0
     for i, page in enumerate(pages):
         sections = [{"kind": kind, "rows": [{k: v for k, v in r.items() if k not in ("urls", "kind") and v} for r in rows]} for kind, rows in page if rows]
         seconds = round(min(8.0, 3 + 0.35 * sum(len(s["rows"]) for s in sections)), 2)  # long enough to pause on, short enough to end on
-        content = {"sections": sections, **({"note": note} if note and i == len(pages) - 1 else {})}
+        content = {"sections": sections, **({"dense": True} if dense else {}), **({"note": note} if note and i == len(pages) - 1 else {})}
         cards.append({"id": f"end-card-{i + 1}", "type": "graphic_scene", "source": "", "in_seconds": round(at, 3), "out_seconds": round(at + seconds, 3),
                       "graphic": {"template": "credits", "content": copy.deepcopy(content)}})
         at += seconds
