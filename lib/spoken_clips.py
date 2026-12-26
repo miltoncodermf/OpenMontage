@@ -201,7 +201,7 @@ def clip_problems(asset: dict[str, Any], policy: dict[str, Any] | None = None) -
     need("speaker", "who speaks")
     need("speaker_role", "their job on that day, not today's")
     need("event", "where it was said")
-    if not (day := _short_date(asset.get("said_on"))) or str(asset["said_on"])[:10] > time.strftime("%Y-%m-%d", time.gmtime()):
+    if len(str(asset.get("said_on") or "")) < 10 or not (day := _short_date(asset["said_on"])) or str(asset["said_on"])[:10] > time.strftime("%Y-%m-%d", time.gmtime()):
         out.append(f"said_on: the day it was said, as YYYY-MM-DD, not {asset.get('said_on')!r}")
     need("later", "what the person said or did since that changes this, or 'nothing found' and the day you looked")
     # Not twisted.

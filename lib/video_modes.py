@@ -21,8 +21,10 @@ def load_modes(path: Path | str = CONFIG) -> dict[str, Any]:
 
 
 def _when(text: Any) -> datetime | None:
+    text = str(text)
+    text += {4: "-01-01", 7: "-01"}.get(len(text), "")  # a source that gives only the year or the month
     try:
-        found = datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+        found = datetime.fromisoformat(text.replace("Z", "+00:00"))
     except ValueError:
         return None
     return found if found.tzinfo else found.replace(tzinfo=timezone.utc)
