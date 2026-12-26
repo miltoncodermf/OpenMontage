@@ -1,4 +1,5 @@
-"""Sound for a finished picture: music that dips under the voice, and light effects on scene changes, charts and counters.
+"""Sound for a finished picture: music that dips under the voice, light effects on scene changes, charts and counters, and the
+voices of real people in spoken clips (``lib/spoken_clips.py``), for whom the music stops.
 
     effects = plan_effects(props)                                  # what plays when, and why; edit freely
     report = mix(props, "voice.wav", "bed.wav", "sound.wav", effects)
@@ -121,7 +122,7 @@ def plan_effects(props: dict[str, Any], quiet: tuple[str, ...] = ()) -> list[dic
     ``at`` is the moment on screen; the sound is shifted so that its own peak meets it.
     """
     cuts, captions = props["cuts"], props.get("captions") or []
-    silent = {c["id"] for c in cuts if c["id"] in quiet or is_grave(c, captions)}
+    silent = {c["id"] for c in cuts if c["id"] in quiet or c.get("type") == "spoken_clip" or is_grave(c, captions)}
     plan: list[dict[str, Any]] = []
 
     def put(cut: dict[str, Any], at: float, sound: str, gain: float, why: str, rate: float = 1.0) -> None:
@@ -236,7 +237,24 @@ def mix(props: dict[str, Any], voice: Path | str, music: Path | str | None, out:
     voice_track = np.zeros((n, 1), "float32")
     voice_track[: len(spoken)] = spoken[:n]
     voice_track *= 10 ** ((TARGET_LUFS - measure(Path(voice))["integrated_lufs"]) / 20)
+    # Real people speak as loud as the narrator, and nothing plays under them.
+    t, music_on, narrated, silent_clips = np.arange(n) / SR, np.ones(n), np.ones(n // HOP, bool), []
+    clips = [c for c in props["cuts"] if c.get("type") == "spoken_clip"]
+    for c in clips:
+        a, b = c["in_seconds"], c["out_seconds"]
+        said, skipped = _read(c["source"], 1, "highpass=f=70"), round(float(c.get("scene_offset_seconds") or 0) * SR)
+        said, loudness = said[skipped: skipped + min(n, round(b * SR)) - round(a * SR)].copy(), measure(Path(c["source"]))["integrated_lufs"]
+        if loudness < -50:
+            silent_clips.append(c["id"])
+            continue
+        k = min(len(said), SR // 50)
+        said[:k] *= np.linspace(0, 1, k, dtype="float32")[:, None]
+        said[len(said) - k:] *= np.linspace(1, 0, k, dtype="float32")[:, None]
+        voice_track[round(a * SR): round(a * SR) + len(said)] += said * 10 ** ((TARGET_LUFS - loudness) / 20)
+        music_on = np.minimum(music_on, np.maximum(np.clip((a - 0.05 - t) / 0.5, 0, 1), np.clip((t - b) / 0.8, 0, 1)))
+        narrated[int(a * SR / HOP): int(b * SR / HOP) + 1] = False
     speech = speech_mask(voice_track)
+    narrated &= speech
     total = np.repeat(voice_track, 2, axis=1)
 
     margin = None
@@ -248,10 +266,9 @@ def mix(props: dict[str, Any], voice: Path | str, music: Path | str | None, out:
             music_track = _read(bed, 2)[:n] * 10 ** ((TARGET_LUFS + music_db - measure(bed)["integrated_lufs"]) / 20)
         lift = music_lift(speech, lift_db)
         gain = 10 ** (np.interp(np.arange(n), (np.arange(len(lift)) + 0.5) * HOP, lift) / 20)
-        t = np.arange(n) / SR
-        gain *= np.clip(t / max(fade_in, 0.01), 0, 1) * np.clip((seconds - t) / max(fade_out, 0.01), 0, 1)
+        gain *= np.clip(t / max(fade_in, 0.01), 0, 1) * np.clip((seconds - t) / max(fade_out, 0.01), 0, 1) * music_on
         music_track *= gain[:, None].astype("float32")
-        margin = float(np.median(_level(voice_track)[speech]) - np.median(_level(music_track)[speech]))
+        margin = float(np.median(_level(voice_track)[narrated]) - np.median(_level(music_track)[narrated]))
         total += music_track
 
     sounds, loudest = library()["sounds"], None
@@ -279,6 +296,7 @@ def mix(props: dict[str, Any], voice: Path | str, music: Path | str | None, out:
             _write(out, total * 0.5, f"volume={push + short:.2f}dB,{limit}")
     return {"output": str(out), "seconds": round(seconds, 2), "effects": len(effects), "effects_per_minute": round(len(effects) / seconds * 60, 1),
             "music_below_voice_db": margin and round(margin, 1), "loudest_effect_below_voice_db": loudest and round(loudest, 1),
+            "spoken_clips": len(clips), "silent_clips": silent_clips,
             "pause_share": round(float(1 - speech.mean()), 3), **measure(Path(out))}
 
 
@@ -287,6 +305,7 @@ def sound_problems(report: dict[str, Any]) -> list[str]:
     out = []
     if not within_target(report):
         out.append(f"loudness {report['integrated_lufs']:.1f} LUFS, peak {report['true_peak_dbtp']:.1f} dBTP; want {TARGET_LUFS:g} ±1 and at most -1")
+    out += [f"{name}: nothing is heard in this spoken clip" for name in report.get("silent_clips") or []]
     if (m := report["music_below_voice_db"]) is not None and m < 17:
         out.append(f"music is only {m} dB below the voice; lower music_db")
     if (e := report["loudest_effect_below_voice_db"]) is not None and e < 3:

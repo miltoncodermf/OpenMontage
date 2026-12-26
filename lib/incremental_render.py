@@ -44,17 +44,15 @@ def _span(item: dict[str, Any]) -> tuple[int, int]:
 def _caption_pages(props: dict[str, Any]) -> list[tuple[int, int, list[dict[str, Any]]]]:
     """The pages of ``CaptionOverlay.tsx`` as (first frame, end frame, words)."""
     look = {**(props.get("captionStyle") or {}), **(props.get("captionProps") or {})}
-    per_page, pages, words = int(look.get("wordsPerPage") or 6), [], []
-    for w in props.get("captions") or []:
-        words.append(w)
-        if len(words) >= per_page or w.get("pageBreakAfter"):
-            pages.append(words)
-            words = []
-    pages += [words] if words else []
-    spans = []
+    per_page, captions, pages, used = int(look.get("wordsPerPage") or 6), props.get("captions") or [], [], 0
+    for i, w in enumerate(captions):
+        while (w.get("pageBreakAfter") or i == len(captions) - 1) and (left := i + 1 - used):
+            pages.append(captions[used: used + math.ceil(left / math.ceil(left / per_page))])
+            used += len(pages[-1])
+    spans, stops = [], [c["in_seconds"] * 1000 for c in props.get("cuts") or [] if c.get("type") == "spoken_clip"]
     for i, page in enumerate(pages):
         start = page[0]["startMs"]
-        end = min(pages[i + 1][0]["startMs"] if i + 1 < len(pages) else math.inf, page[-1]["endMs"] + 700)
+        end = min(pages[i + 1][0]["startMs"] if i + 1 < len(pages) else math.inf, page[-1]["endMs"] + 700, *(s for s in stops if s > start))
         first = js_round(start / 1000 * FPS)
         spans.append((first, first + max(1, js_round((end - start) / 1000 * FPS)), page))
     return spans

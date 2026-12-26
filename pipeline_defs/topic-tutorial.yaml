@@ -80,6 +80,7 @@ stages:
       - frame_sampler
       - sandbox_capture         # self-captured URL screenshots / evidence
       - web_evidence            # headless capture of a public page/PDF with the quoted sentence highlighted
+      - spoken_clip             # finds the moment a real person says a sentence in a recording
       - pexels_image            # open-licensed stills (needs PEXELS_API_KEY; check get_status)
       - pixabay_image           # open-licensed stills (needs PIXABAY_API_KEY; check get_status)
       - direct_clip_search      # archive/open footage discovery
@@ -168,6 +169,7 @@ stages:
       - screenshot_import
       - web_evidence
       - footage_scout           # short muted clips from no-key libraries, matched to a narration line
+      - spoken_clip             # cuts a real person's sentence with its sound, exact words and record
       - sourced_image_import    # rights-checked import of one approved open-licensed still by URL
       - screen_recording_import
       - script_aligner

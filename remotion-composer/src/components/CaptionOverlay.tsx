@@ -39,6 +39,8 @@ type CaptionOverlayProps = {
   // Distance from the bottom edge in px. Vertical shorts want captions
   // well above the platform UI (e.g. ~35% of frame height).
   bottomOffset?: number;
+  // Moments in ms at which a page has to be gone, e.g. where somebody else starts to speak.
+  stopsMs?: number[];
   // Optional CSS merged over the defaults (box, text, every word, words not yet spoken) + active-word pop.
   boxStyle?: React.CSSProperties; textStyle?: React.CSSProperties;
   wordStyle?: React.CSSProperties; inactiveWordStyle?: React.CSSProperties;
@@ -69,21 +71,16 @@ interface CaptionPage {
 
 function buildPages(words: WordCaption[], wordsPerPage: number): CaptionPage[] {
   const pages: CaptionPage[] = [];
-  let pageWords: WordCaption[] = [];
-  const flush = () => {
-    if (pageWords.length === 0) return;
-    pages.push({
-      words: pageWords,
-      startMs: pageWords[0].startMs,
-      endMs: pageWords[pageWords.length - 1].endMs,
-    });
-    pageWords = [];
-  };
-  for (const w of words) {
-    pageWords.push(w);
-    if (pageWords.length >= wordsPerPage || w.pageBreakAfter) flush();
-  }
-  flush();
+  let from = 0;
+  words.forEach((w, i) => {
+    if (!w.pageBreakAfter && i < words.length - 1) return;
+    // The words up to a break are spread evenly over their pages, so that none is left alone on the last one.
+    for (let left = i + 1 - from; left > 0; left = i + 1 - from) {
+      const page = words.slice(from, from + Math.ceil(left / Math.ceil(left / wordsPerPage)));
+      pages.push({ words: page, startMs: page[0].startMs, endMs: page[page.length - 1].endMs });
+      from += page.length;
+    }
+  });
   return pages;
 }
 
@@ -195,6 +192,7 @@ export const CaptionOverlay: React.FC<CaptionOverlayProps> = ({
   wordSeparator = " ",
   direction = "auto",
   bottomOffset = 80,
+  stopsMs = [],
   ...look
 }) => {
   const { fps } = useVideoConfig();
@@ -206,7 +204,7 @@ export const CaptionOverlay: React.FC<CaptionOverlayProps> = ({
     <AbsoluteFill>
       {pages.map((page, i) => {
         const fromFrame = Math.round((page.startMs / 1000) * fps);
-        const nextStart = Math.min(pages[i + 1]?.startMs ?? Infinity, page.endMs + 700);
+        const nextStart = Math.min(pages[i + 1]?.startMs ?? Infinity, page.endMs + 700, ...stopsMs.filter((s) => s > page.startMs));
         const duration = Math.max(
           1,
           Math.round(((nextStart - page.startMs) / 1000) * fps)

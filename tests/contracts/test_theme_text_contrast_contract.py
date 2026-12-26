@@ -62,12 +62,17 @@ def test_explainer_gives_captions_the_theme_text_color() -> None:
     """Regression: the caption word color was left at CaptionOverlay's dark-theme default."""
     source = _read("Explainer.tsx")
 
-    caption_call = source[source.index("<CaptionOverlay") :]
-    caption_call = caption_call[: caption_call.index("/>")]
+    look = source[source.index("const captionLook: CaptionProps = {") :]
+    look = look[: look.index("};")]
 
-    assert "color={theme.textColor}" in caption_call
-    assert "highlightColor={theme.captionHighlightColor}" in caption_call
-    assert "backgroundColor={theme.captionBackgroundColor}" in caption_call
+    assert "color: theme.textColor" in look
+    assert "highlightColor: theme.captionHighlightColor" in look
+    assert "backgroundColor: theme.captionBackgroundColor" in look
+
+    # The narrator's captions and those of a real person speaking (SpokenClip) both use it.
+    caption_call = source[source.index("<CaptionOverlay") :]
+    assert "{...captionLook}" in caption_call[: caption_call.index("/>")]
+    assert "captions={captionLook}" in source
 
 
 def test_overlay_renderer_receives_the_theme() -> None:

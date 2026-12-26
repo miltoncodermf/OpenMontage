@@ -165,6 +165,7 @@
                         "sandbox_capture",
                         "sourced_image",
                         "sourced_clip",
+                        "spoken_clip",
                         "screen_recording",
                         "screenshot_callout",
                         "screenshot_scene",

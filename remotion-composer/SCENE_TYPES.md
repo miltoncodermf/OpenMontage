@@ -40,6 +40,10 @@ All five take one `evidence` object, built from the asset record by `lib/evidenc
 
 Optional: `highlightAt` (seconds), `zoom`, `handle`. Any `sourced_image` or `sourced_clip` cut shows `sourceLabel` in the same place. With `whole_picture: true` it is shown at full width over a blurred copy of itself, for upright videos where the sides matter.
 
+### A real person speaking
+
+`type: "spoken_clip"` with `clip`, built from the asset record by `lib/spoken_clips.clip_cut` (or `insert_clips`); do not write it by hand. It shows the whole recording in a frame with the name, role, event, date and the exact words as captions, or a photo with moving voice bars for a sound-only recording. The picture is silent: `lib/sound_design.mix` adds the voice and stops the music. How to find, cut and approve one: `docs/spoken-clips.md`.
+
 ### App scenes (imitation screens with a camera operator)
 
 `type: "app_scene"` with `app: {template, content, steps}`. Every time is `at`, in seconds from the start of the scene, so an action can sit exactly on its cue word. The camera follows typing and streaming text on its own. Fill the content with **true** output, code and files, never invented results. `lib/app_scene.app_problems(app, duration)` must return `[]`. Types: `src/components/capture/types.ts`.

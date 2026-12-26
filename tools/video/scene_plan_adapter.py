@@ -14,6 +14,7 @@ from typing import Any
 from lib.app_scene import app_problems
 from lib.evidence import EVIDENCE_VISUAL_TYPES, evidence_props, is_online, source_label
 from lib.graphic_scene import graphic_problems
+from lib.spoken_clips import clip_cut
 
 logger = logging.getLogger("openmontage.scene_plan_adapter")
 
@@ -54,6 +55,14 @@ class ScenePlanAdapter:
         if labels:
             cut["sourceLabel"] = " | ".join(labels)
         return app
+
+    def _spoken(self, beat: dict[str, Any], beat_id: str, asset_by_id: dict[str, Any]) -> dict[str, Any]:
+        """The clip named by the beat; a ``sourced_image`` named beside it is shown with a sound-only recording."""
+        named = [asset_by_id.get(r if isinstance(r, str) else r.get("id")) for r in beat.get("asset_requirements", [])]
+        by_type = {(a.get("asset_type") or a.get("type")): a for a in named if a}
+        if "spoken_clip" not in by_type:
+            raise ValueError(f"beat '{beat_id}' (spoken_clip) names no spoken_clip asset from the asset_manifest")
+        return clip_cut(by_type["spoken_clip"], beat_id, 0.0, self.project_dir, by_type.get("sourced_image"))
 
     def compile(
         self,
@@ -163,6 +172,14 @@ class ScenePlanAdapter:
             raw_hints = [float(b.get("duration_hint_seconds", 4.0)) for b in beats]
             total_hint = sum(raw_hints) if sum(raw_hints) > 0 else float(len(beats))
             beat_durations = [(h / total_hint) * total_sec_duration for h in raw_hints]
+            spoken = [b.get("visual_type") == "spoken_clip" for b in beats]
+            if any(spoken):
+                if not all(spoken):
+                    raise ValueError(f"section '{sec_id}': a spoken clip needs a section of its own, because the narrator pauses while the person speaks")
+                audio_info = None
+                beat_durations = [self._spoken(b, b.get("beat_id") or sec_id, asset_by_id)["out_seconds"] for b in beats]
+                if all_captions:
+                    all_captions[-1]["pageBreakAfter"] = True
 
             section_start_time = current_time_s
 
@@ -332,6 +349,11 @@ class ScenePlanAdapter:
                     meaningful_visual_duration_s += actual_beat_dur
                     if pip_requested and presenter_path:
                         _count_presenter(presenter_path, actual_beat_dur)
+
+                elif v_type == "spoken_clip":
+                    clip = self._spoken(beat, beat_id, asset_by_id)
+                    cut.update({k: clip[k] for k in ("type", "source", "sourceLabel", "clip")})
+                    meaningful_visual_duration_s += actual_beat_dur
 
                 elif v_type == "sourced_image":
                     req_ids = [r if isinstance(r, str) else (r.get("id") or r.get("type")) for r in reqs]
