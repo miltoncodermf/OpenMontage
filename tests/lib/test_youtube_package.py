@@ -44,6 +44,18 @@ def test_good_package_is_written(tmp_path):
     assert files["subtitles.zh-Hans.srt"].read_text().startswith("1\n00:00:00,000 --> ")
 
 
+def test_many_photos_are_credited_in_the_first_comment(tmp_path):
+    photos = [{"asset_id": f"p{i}", "asset_type": "sourced_image", "path": f"/x/p{i}.jpg", "title": "A long title for a photo of the river " * 3, "attribution": f"Maker {i}", "license": "CC BY 2.0",
+               "source_url": f"https://photos.example/{i}/" + "x" * 60} for i in range(30)]
+    props, manifest = _props(), {"assets": [*MANIFEST["assets"], *photos]}
+    props["cuts"][0]["graphic"] = {"template": "wall", "content": {"images": [{"src": p["path"]} for p in photos]}}
+    assert "photos_in_comment moves" in " ".join(yt.problems_in(props, _spec(), manifest, FACTS))
+    files = yt.write_package(props, _spec(photos_in_comment=True), tmp_path, manifest, FACTS)
+    text, comment = files["description.txt"].read_text(), files["first-comment.txt"].read_text()
+    assert "https://example.org/river" in text and "first comment" in text and "Maker 3" not in text
+    assert comment.count("(CC BY 2.0): https://photos.example/") == 30 and "…”" in comment
+
+
 def test_subtitles_follow_the_voice():
     props = _props()
     for language, cues in yt.subtitles(props, ZH).items():
