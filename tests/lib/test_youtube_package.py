@@ -42,6 +42,8 @@ def test_good_package_is_written(tmp_path):
     assert "https://example.org/river" in text and "unused" not in text and "/home/" not in text
     assert files["tags.txt"].read_text() == "Rio flood, rivers\n"
     assert files["subtitles.zh-Hans.srt"].read_text().startswith("1\n00:00:00,000 --> ")
+    named = {"facts": [{**FACTS["facts"][0], "outlet": "Journal of Rivers"}]}
+    assert "Journal of Rivers · 1 Jun 2015: https" in yt.description(_props(), _spec(), MANIFEST, named)
 
 
 def test_many_photos_are_credited_in_the_first_comment(tmp_path):

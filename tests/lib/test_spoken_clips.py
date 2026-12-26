@@ -184,6 +184,7 @@ def test_finished_video_is_checked_until_the_owner_said_yes(asset):
 def test_the_same_words_on_a_card(asset, tmp_path):
     card = sc.as_quote({**asset, "source_url": "https://news.example/interview"}, tmp_path / "quotes", outlet="Example News")
     assert sc.clip_problems(card) == [] and source_label(card) == "U.S. Senate hearing, 15 Jan 2026 · Example News"
+    assert source_label({**card, "event": "Example News"}) == "Example News, 15 Jan 2026"
     cut = {"id": "q", "type": "quote_card", "in_seconds": 0, "out_seconds": 6, "evidence": evidence_props(card, {}, kind="quote_card")}
     assert cut["evidence"]["quote"] == QUOTE and cut["evidence"]["author"] == "Jo Doe" and "image" not in cut["evidence"]
     set_approval(card, "approved", by="Owner")

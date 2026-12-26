@@ -8,7 +8,7 @@ reject or what the video does not say. No AI service is called.
             "intro": "Two or three short paragraphs. The first 150 characters show in search and must name the subject.",
             "chapters": [{"cut": "c00", "title": "Three disasters, one cause"}, ...],   # the scene each chapter starts on
             "tags": ["El Niño", "El Nino 2026", ...], "hashtags": ["#ElNino", ...],
-            "source_names": {"example.org": "Example Institute"},                       # optional, for sources without a name
+            "source_names": {"example.org": "Example Institute"},                       # optional; a fact's own `outlet` is used otherwise
             "sources": ["NOAA winter outlook: https://..."],                             # optional, shown but not in the fact sheet
             "credits": ["Globe: NASA Blue Marble"], "notes": ["The narration is an AI voice."],
             "photos_in_comment": True,                                                   # optional, when many photos make the description too long
@@ -204,7 +204,7 @@ def sources(props: dict[str, Any], spec: dict[str, Any], manifest: dict[str, Any
         url = f.get("source_url") or (ref.get("url") if isinstance(ref, dict) else "") or ""
         if url:
             host = outlet_from_url(url)
-            named = source_label({"asset_type": "web_evidence", "outlet": names.get(host, host), "published_at": f.get("published_at")})
+            named = source_label({"asset_type": "web_evidence", "outlet": names.get(host) or f.get("outlet") or host, "published_at": f.get("published_at")})
             said.setdefault(url, f"{named}: {url}")
     return [*said.values(), *(spec.get("sources") or [])], [*media.values(), *(spec.get("credits") or [])]
 
