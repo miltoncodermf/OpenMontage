@@ -28,8 +28,11 @@ def _key(text: str) -> str:
 
 
 def vetting_section(asset_manifest: dict[str, Any], out_dir: Path | str, project_dir: Path | str | None = None,
-                    title: str = "Pictures, clips and quotes", only_ids: set[str] | None = None) -> dict[str, Any]:
-    """Use-or-reject cards for the online assets. Clips play on the page (people speaking with their sound), quotes are marked."""
+                    title: str = "Pictures, clips and quotes", only_ids: set[str] | None = None, small: bool = False) -> dict[str, Any]:
+    """Use-or-reject cards for the online assets. Clips play on the page (people speaking with their sound), quotes are marked.
+
+    With more than five cards the owner can reject some and accept all the others with one tap; ``small`` puts many photos two in a row on a phone.
+    """
     out, items = Path(out_dir), []
     out.mkdir(parents=True, exist_ok=True)
     for a in asset_manifest.get("assets", []):
@@ -39,7 +42,10 @@ def vetting_section(asset_manifest: dict[str, Any], out_dir: Path | str, project
         key, sound_only = _key(aid), kind == "spoken_clip" and not a.get("width")
         item = {"id": aid, "key": key, "sha256": sha256_of(path), "label": source_label(a) or "NO SOURCE LABEL",
                 "line": a.get("supports_line"), "quote": a.get("quote"), "warnings": a.get("warnings") or [], "url": a.get("source_url")}
-        if kind != "spoken_quote" and not sound_only:
+        in_words = kind == "web_evidence" and path.suffix.lower() == ".txt"
+        if in_words:
+            item["text"] = a.get("title")
+        if kind != "spoken_quote" and not sound_only and not in_words:
             still = _thumbnail(path, kind)
             if still is None:
                 raise ValueError(f"{aid}: {path.name} cannot be shown, so it cannot be approved")
@@ -62,7 +68,7 @@ def vetting_section(asset_manifest: dict[str, Any], out_dir: Path | str, project
                            capture_output=True, timeout=120, check=True)
             item |= {"media": f"{key}.mp4", "poster": f"{key}.jpg"}
         items.append(item)
-    return {"title": title, "mode": "each", "key": _key(title), "items": items}
+    return {"title": title, "mode": "each", "key": _key(title), "items": items, "small": small}
 
 
 def pick_section(title: str, options: list[dict[str, Any]], out_dir: Path | str) -> dict[str, Any]:
