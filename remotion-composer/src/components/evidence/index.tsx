@@ -28,6 +28,9 @@ export interface EvidenceSpec {
   /** Camera zoom on the quote; default fits the quote to about 80 % of the width. */
   zoom?: number;
   handle?: string;
+  /** Quote cards: a photo of the speaker with its own credit, and a phrase of the quote to mark. */
+  photo?: { src: string; label: string; focus?: [number, number] };
+  mark?: string;
 }
 
 interface SceneProps {
@@ -69,7 +72,7 @@ export const SourceLabel: React.FC<{ text: string }> = ({ text }) => {
 
 const Field: React.FC<{ accent: string; children: React.ReactNode }> = ({ accent, children }) => (
   <AbsoluteFill style={{ background: "#EFEBE2", overflow: "hidden" }}>
-    <AbsoluteFill style={{ background: accent, opacity: 0.2 }} />
+    <AbsoluteFill style={{ background: accent, opacity: 0.07 }} />
     {children}
   </AbsoluteFill>
 );
@@ -147,16 +150,21 @@ const CaptureScene: React.FC<SceneProps & { paper: boolean }> = ({ spec, accentC
 };
 
 /** Words appear in reading order; the whole text is laid out from frame 0 so nothing reflows. */
-const RevealText: React.FC<{ text: string; from: number; seconds: number }> = ({ text, from, seconds }) => {
+const RevealText: React.FC<{ text: string; from: number; seconds: number; mark?: string }> = ({ text, from, seconds, mark }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const words = text.split(/\s+/);
+  const bare = (word: string) => word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const wanted = (mark || "").split(/\s+/).map(bare).filter(Boolean);
+  const first = wanted.length ? words.findIndex((_, i) => wanted.every((w, k) => bare(words[i + k] || "") === w)) : -1;
+  if (wanted.length && first < 0) throw new Error(`quote_card: "${mark}" is not in the quote`);
   return (
     <>
       {words.map((word, i) => {
         const at = (from + (seconds * i) / words.length) * fps;
         return (
-          <span key={i} style={{ opacity: interpolate(frame, [at, at + 0.25 * fps], [0.12, 1], clamp) }}>
+          <span key={i} style={{ opacity: interpolate(frame, [at, at + 0.25 * fps], [0.12, 1], clamp), ...(first >= 0 && i >= first && i < first + wanted.length && {
+            background: `linear-gradient(${MARKER}, ${MARKER}) no-repeat 0 60%`, backgroundSize: `${interpolate(frame, [(from + seconds + 0.12 * (i - first)) * fps, (from + seconds + 0.12 * (i - first) + 0.18) * fps], [0, 100], clamp)}% 86%` }) }}>
             {word}{" "}
           </span>
         );
@@ -207,17 +215,28 @@ const ArticleCard: React.FC<SceneProps> = ({ spec, accentColor, headingFont }) =
 
 const QuoteCard: React.FC<SceneProps> = ({ spec, accentColor, headingFont }) => {
   const { u, transform, revealSeconds } = useCard();
+  const frame = useCurrentFrame();
   const quote = spec.quote || "";
   const { width, height } = useVideoConfig();
   const tall = height > width;
+  const photo = spec.photo;
+  const focus = photo?.focus ? `${photo.focus[0] * 100}% ${photo.focus[1] * 100}%` : "50% 25%";
+  // Beside a photo the text has less room, so it is set smaller.
+  const size = fitSize(quote, [[70, 104], [130, 82], [210, 66]], 52) * (photo && !tall ? 0.86 : photo ? 0.8 : 1);
   return (
     <Field accent={accentColor}>
-      <AbsoluteFill style={{ padding: tall ? `${200 * u}px ${70 * u}px ${460 * u}px` : `${100 * u}px ${150 * u}px ${170 * u}px`, justifyContent: "center", transform }}>
-        <div style={{ borderLeft: `${14 * u}px solid ${accentColor}`, paddingLeft: 56 * u }}>
-          <div style={{ fontFamily: headingFont || BODY, fontSize: fitSize(quote, [[70, 104], [130, 82], [210, 66]], 52) * u, fontWeight: 700, lineHeight: 1.2, color: INK }}>
-            <RevealText text={`“${quote}”`} from={0} seconds={revealSeconds} />
+      {photo && (
+        <div style={{ position: "absolute", overflow: "hidden", ...(tall ? { left: 0, right: 0, top: 0, height: "46%" } : { left: 0, top: 0, bottom: 0, width: "37%" }) }}>
+          <Img src={resolveAsset(photo.src)} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: focus, transformOrigin: focus, transform: `scale(${1.02 + frame * 0.00035})` }} />
+          <div style={{ position: "absolute", right: 14 * u, bottom: 14 * u, padding: `${5 * u}px ${12 * u}px`, borderRadius: 6 * u, background: "rgba(16,18,23,0.7)", color: "#FFFFFF", fontFamily: BODY, fontSize: 20 * u, fontWeight: 600 }}>{photo.label}</div>
+        </div>
+      )}
+      <AbsoluteFill style={{ padding: tall ? `${(photo ? 940 : 200) * u}px ${70 * u}px ${460 * u}px` : `${100 * u}px ${(photo ? 90 : 150) * u}px ${170 * u}px ${photo ? 0.37 * width + 80 * u : 150 * u}px`, justifyContent: "center", transform }}>
+        <div style={{ borderLeft: `${14 * u}px solid ${accentColor}`, paddingLeft: (photo ? 44 : 56) * u }}>
+          <div style={{ fontFamily: headingFont || BODY, fontSize: size * u, fontWeight: 700, lineHeight: 1.2, color: INK }}>
+            <RevealText text={`“${quote}”`} from={0} seconds={revealSeconds} mark={spec.mark} />
           </div>
-          <div style={{ marginTop: 40 * u, fontFamily: BODY, fontSize: 36 * u, fontWeight: 600, color: MUTED }}>
+          <div style={{ marginTop: (photo ? 30 : 40) * u, fontFamily: BODY, fontSize: 36 * u, fontWeight: 600, color: MUTED }}>
             {[spec.author, spec.outlet].filter(Boolean).join(", ")}
           </div>
         </div>

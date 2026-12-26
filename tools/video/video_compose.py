@@ -985,7 +985,7 @@ class VideoCompose(BaseTool):
     @staticmethod
     def _gl_args(props: dict[str, Any]) -> list[str]:
         """3D scenes need WebGL in the headless browser: the graphics chip on a Mac or PC, software on a Linux server."""
-        three_d = any((c.get("graphic") or {}).get("template") in ("globe", "ocean_section") for c in props.get("cuts") or [])
+        three_d = any((c.get("graphic") or {}).get("template") in ("globe", "ocean_section", "brain") for c in props.get("cuts") or [])
         if not three_d:
             return []
         return [f"--gl={'swangle' if sys.platform.startswith('linux') else 'angle'}"]

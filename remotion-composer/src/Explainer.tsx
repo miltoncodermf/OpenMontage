@@ -49,6 +49,7 @@ import { SpokenClip, SpokenClipSpec } from "./components/SpokenClip";
 import { AppScene } from "./components/capture";
 import type { AppSpec } from "./components/capture";
 import { GraphicScene } from "./components/graphics";
+import { StarSignal } from "./components/graphics/StarSignal";
 import type { GraphicSpec } from "./components/graphics";
 
 // Load Space Grotesk font for cinematic typography
@@ -320,7 +321,7 @@ interface Cut {
 }
 
 interface Overlay {
-  type: "section_title" | "stat_reveal" | "hero_title" | "provider_chip" | "label" | "hook_title" | "thumbnail";
+  type: "section_title" | "stat_reveal" | "hero_title" | "provider_chip" | "label" | "hook_title" | "thumbnail" | "signal_star";
   thumbnail?: ThumbnailText;
   // label: free-text overlay placed by a normalized rect (scene-plan layout.overlays)
   kind?: string;
@@ -1039,6 +1040,9 @@ const OverlayRenderer: React.FC<{ overlay: Overlay; theme: ThemeConfig }> = ({
 }) => {
   if (overlay.type === "hook_title") {
     return <HookTitle text={overlay.text ?? ""} accentColor={overlay.accentColor || theme.accentColor} fontFamily={theme.headingFont} />;
+  }
+  if (overlay.type === "signal_star") {
+    return <StarSignal corner={overlay.position === "top-left" ? "top-left" : "top-right"} />;
   }
   if (overlay.type === "thumbnail" && overlay.thumbnail) {
     return <Thumbnail {...overlay.thumbnail} panels={overlay.thumbnail.panels?.map((p) => ({ ...p, src: resolveAsset(p.src) }))} fontFamily={theme.headingFont} />;

@@ -80,6 +80,67 @@ export interface StatusBoardContent { asOf: string; known: { text: string; at: n
 /** Science: each step causes the next. `loopAt`: the last one feeds the first again. */
 export interface CauseChainContent { title?: string; steps: { text: string; at: number }[]; loopAt?: number }
 
+/** One clip in a pretend feed: a photo with shouted words. `mark` is a red circle: x, y and radius, 0 to 1 of the screen. */
+export interface FeedClip { at: number; src: string; kind?: "loud" | "dull" | "great"; text?: string; seconds?: number; focus?: [number, number]; mark?: [number, number, number] }
+export interface FeedContent {
+  /** Each clip is swiped in at `at`; the first one is already there. */
+  clips: FeedClip[];
+  /** Dark room with neon light; `quietAt` turns it into calm paper. */
+  loud?: boolean;
+  quietAt?: number;
+  /** The arm and lamps of a slot machine, pulled at every swipe. */
+  lever?: boolean;
+  /** The screen goes dark. */
+  offAt?: number;
+  /** Words or a photo beside the phone. */
+  lines?: { text: string; at: number; tone?: "dull" | "great" | "small" }[];
+  photo?: { src: string; at: number; focus?: [number, number] };
+}
+
+/** Two to four photo cards. `strong` prints the note in the accent colour; `spotlight` lets the other cards step back. */
+export interface CardsContent {
+  title?: string;
+  cards: { name: string; at: number; src?: string; focus?: [number, number]; note?: string; noteAt?: number; strong?: boolean; number?: number }[];
+  spotlight?: { card: number; at: number }[];
+}
+
+/** `count` small videos fill a wall while the counter runs. */
+export interface WallContent { count: number; label: string; images: { src: string }[]; at: number; seconds: number; note?: { text: string; at: number } }
+
+/** Things that come to an end, beside a feed that does not. `words` puts text into the photo, for example on a cinema screen. */
+export interface EndingsContent {
+  things: { src: string; name: string; end: string; at: number; focus?: [number, number]; words?: { text: string; x: number; y: number; size: number } }[];
+  feed: { images: { src: string }[]; name: string; end: string; at: number };
+}
+
+/** The job of a memory study on its screen: `target` words need the third key, pressed at `press`. */
+export interface WordTestContent {
+  words: { text: string; at: number; word?: boolean; target?: boolean; press?: number; ok?: boolean }[];
+  keys: [string, string, string];
+  /** Share of the target words that got the right key, in percent. */
+  score?: { share: number; label: string; at: number; low?: boolean };
+}
+
+/** Two recordings of the same message. `levels` is the loudness and `melody` the pitch in Hz (null where there is none), both measured by lib/voice_shape.py. */
+interface VoiceShape { name: string; text: string; levels: number[]; melody: (number | null)[]; at: number; seconds: number }
+export interface VoicesContent { loud: VoiceShape; calm: VoiceShape; notes?: { text: string; at: number; x: number }[] }
+
+/** The viewer's job: clap when the blue star shows up. The star itself is the overlay `signal_star`. */
+export interface StarContent { at: number; lines: { text: string; at: number }[] }
+
+/** A real average brain in a see-through head. `yaw` 0 shows the side with the face to the right, 60 looks at it from the front right. */
+export interface BrainContent {
+  views: { at: number; yaw: number; pitch?: number; zoom?: number; seconds?: number }[];
+  /** The prefrontal cortex lights up. */
+  front?: { at: number; label?: string };
+  /** An age line; the front fills up until `done`, the ages at which it is finished. */
+  ages?: { at: number; seconds: number; from: number; to: number; done: [number, number]; label: string };
+  /** Places inside the brain that start to glow, in mm of the MNI space (right, front, up). */
+  spots?: { points: [number, number, number][]; at: number; seconds: number };
+  lines?: { text: string; at: number }[];
+  head?: boolean;
+}
+
 /** Closing screen, filled by lib/end_card.py. `by` names the maker and is never translated. */
 export interface CreditRow { name: string; by?: string; detail?: string; picture?: { src: string; seconds: number } }
 export interface CreditsContent { sections: { kind: "sources" | "media"; rows: CreditRow[] }[]; note?: string }
@@ -91,6 +152,14 @@ export type GraphicSpec = {
 } & (
   | { template: "status_board"; content: StatusBoardContent }
   | { template: "cause_chain"; content: CauseChainContent }
+  | { template: "feed"; content: FeedContent }
+  | { template: "brain"; content: BrainContent }
+  | { template: "cards"; content: CardsContent }
+  | { template: "wall"; content: WallContent }
+  | { template: "endings"; content: EndingsContent }
+  | { template: "word_test"; content: WordTestContent }
+  | { template: "voices"; content: VoicesContent }
+  | { template: "star"; content: StarContent }
   | { template: "map"; content: MapContent }
   | { template: "globe"; content: GlobeContent }
   | { template: "ocean_section"; content: OceanSectionContent }
