@@ -12,9 +12,9 @@ export const Cards: React.FC<Skin & { content: CardsContent }> = ({ content: c, 
   const columns = Math.ceil(n / rows);
   const side = tall && rows === n; // one card per row: photo left, words right
   const top = (c.title ? (tall ? 0.165 : 0.17) : tall ? 0.07 : 0.055) * H;
-  const area = { x: (tall ? 60 : 90) * u, y: top, w: W - (tall ? 120 : 180) * u, h: (tall ? 0.79 : 0.8) * H - top };
+  const area = { x: (tall ? 60 : 90) * u, y: top, w: W - (tall ? 120 : 180) * u, h: (tall ? 0.76 : 0.775) * H - top };
   const gap = 34 * u;
-  const cw = Math.min((area.w - gap * (columns - 1)) / columns, tall ? area.w : 560 * u);
+  const cw = Math.min((area.w - gap * (columns - 1)) / columns, tall ? area.w : (n === 2 ? 700 : 560) * u);
   const ch = (area.h - gap * (rows - 1)) / rows;
   const x0 = area.x + (area.w - cw * columns - gap * (columns - 1)) / 2;
   const lit = (c.spotlight || []).filter((s) => s.at <= t).pop();

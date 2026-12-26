@@ -35,6 +35,11 @@ BRAIN = {"template": "brain", "source": "NIMH, 2023", "content": {"views": [{"at
 STAR = {"template": "star", "content": {"at": 0.2, "lines": [{"text": "= 1 clap", "at": 1}]}}
 
 
+CARDS = {"template": "cards", "content": {"title": "The people behind the apps", "cards": [{"name": "Sam", "src": "a.jpg", "at": 0.2, "note": "Runs it", "noteAt": 3}, {"name": "Eva", "src": "b.jpg", "at": 0.6}],
+                                          "spotlight": [{"card": 1, "at": 5}]}}
+PRINT = {"template": "print", "content": {"src": "a.jpg", "ratio": 1.5, "lines": [{"text": "467 adults", "at": 1}, {"text": "2 weeks", "at": 3}]}}
+
+
 def change(graphic, **content):
     g = copy.deepcopy(graphic)
     g["content"].update(content)
@@ -46,7 +51,7 @@ def test_good_scenes_pass():
     assert graphic_problems(MAP, 7) == []
     assert graphic_problems(GLOBE, 6) == []
     assert graphic_problems(SECTION, 7) == []
-    for scene in (FEED, WALL, ENDINGS, WORDS, VOICES, BRAIN, STAR):
+    for scene in (FEED, WALL, ENDINGS, WORDS, VOICES, BRAIN, STAR, CARDS, PRINT):
         assert graphic_problems(scene, 7) == [], scene["template"]
     assert graphic_problems({"template": "chapter", "content": {"number": 1, "total": 3, "title": "What it is"}}, 3) == []
 
@@ -73,6 +78,11 @@ def test_good_scenes_pass():
     (change(WORDS, words=[{"text": "GARDEN", "at": 0.2, "press": 0.9}]), 5, "only a target word"),
     (change(VOICES, loud={**SAID, "melody": [None]}), 7, "voice_shape"),
     (change(BRAIN, lines=[{"text": "a", "at": 1}]), 7, "same place"),
+    (change(CARDS, cards=CARDS["content"]["cards"][:1]), 7, "2 to 4"),
+    (change(CARDS, spotlight=[{"card": 2, "at": 1}]), 7, "no such card"),
+    (change(CARDS, spotlight=[]), 11, "nothing new"),
+    (change(PRINT, ratio=4), 6, "ratio"),
+    (change(PRINT, lines=[{"text": "Far too long for a line beside it", "at": 1}]), 6, "line"),
     (change(BRAIN, ages={"at": 3, "seconds": 3, "from": 10, "to": 20, "done": [25, 29], "label": "Age"}), 7, "follow each other"),
 ])
 def test_bad_scenes_are_refused(graphic, seconds, why):

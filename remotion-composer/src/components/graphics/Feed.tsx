@@ -57,14 +57,19 @@ export const Feed: React.FC<Skin & { content: FeedContent }> = ({ content: c, ac
   const quiet = c.loud ? (c.quietAt === undefined ? 0 : go(c.quietAt, 0.9)) : 1;
   const off = c.offAt === undefined ? 0 : go(c.offAt, 0.5);
   const side = Boolean(c.lines?.length || c.photo);
-  const h = tall ? (side ? 0.54 * H : 0.74 * H) : c.loud && !side ? 0.93 * H : 0.77 * H;
-  const x = tall ? (c.lever ? 0.45 : 0.5) * W : side ? 0.7 * W : 0.5 * W;
-  const y = tall ? (side ? 0.055 * H + h / 2 : 0.46 * H) : c.loud && !side ? 0.505 * H : 0.03 * H + 0.035 * h + h / 2;
+  // Loud and alone, the phone fills the frame; with captions, and once it is quiet, it steps back to leave them room.
+  const big = c.loud && !side && !c.captioned ? 1 - quiet : 0;
+  const h = tall ? (side ? 0.47 * H : c.lever ? 0.6 * H : (0.69 + 0.05 * big) * H) : (0.735 + 0.195 * big) * H;
+  const x = tall ? (c.lever ? 0.405 : 0.5) * W : side ? 0.7 * W : 0.5 * W;
+  const y = tall ? (side ? 0.045 * H + h / 2 : (0.435 + 0.025 * big) * H) : 0.505 * H * big + (0.03 * H + 0.035 * h + h / 2) * (1 - big);
   const pos = Math.round(feedPosition(c.clips, t));
   const now = c.clips[pos];
   const great = now.kind === "great" ? interpolate(t - now.at, [0.1, 0.45], [0, 1], clamp) : 0;
   // The arm goes down just before the swipe and springs back after it.
   const pull = Math.max(0, ...c.clips.slice(1).map((k) => interpolate(t, [k.at - 0.2, k.at + 0.02, k.at + 0.1, k.at + 0.42], [0, 1, 1, 0], clamp)));
+  // About 0.56 em a letter: when the longest line would break, all lines are set smaller.
+  const longest = Math.max(1, ...(c.lines || []).filter((l) => l.tone !== "small").map((l) => l.text.length * (l.tone === "great" ? 1.25 : 1)));
+  const fit = Math.min(1, ((tall ? 0.88 : 0.44) * W) / u / (0.56 * longest * 104 * (tall ? 0.78 : 1)));
   return (
     <AbsoluteFill style={{ background: "#07070D", overflow: "hidden" }}>
       {quiet < 1 && c.clips.map((k, i) => Math.abs(i - feedPosition(c.clips, t)) < 1 && (
@@ -75,7 +80,7 @@ export const Feed: React.FC<Skin & { content: FeedContent }> = ({ content: c, ac
       <AbsoluteFill style={{ background: PAPER, opacity: quiet }}><AbsoluteFill style={{ background: accent, opacity: 0.05 }} /></AbsoluteFill>
       {great > 0 && <AbsoluteFill style={{ background: `radial-gradient(circle at ${x}px ${y}px, ${GOLD}AA 0, ${GOLD}33 ${h * 0.5}px, transparent ${h * 0.85}px)`, opacity: great }} />}
       {c.photo && (
-        <div style={{ position: "absolute", overflow: "hidden", borderRadius: 26 * u, boxShadow: `0 ${18 * u}px ${50 * u}px rgba(10,14,22,0.3)`, ...(tall ? { left: 60 * u, right: 60 * u, top: 0.63 * H, height: 0.17 * H } : { left: 90 * u, top: 70 * u, width: 0.4 * W, height: 0.74 * H }), opacity: go(c.photo.at, 0.4), transform: `translateY(${(1 - go(c.photo.at, 0.5)) * 30 * u}px)` }}>
+        <div style={{ position: "absolute", overflow: "hidden", borderRadius: 26 * u, boxShadow: `0 ${18 * u}px ${50 * u}px rgba(10,14,22,0.3)`, ...(tall ? { left: 60 * u, right: 60 * u, top: 0.555 * H, height: 0.205 * H } : { left: 90 * u, top: 70 * u, width: 0.4 * W, height: 0.715 * H }), opacity: go(c.photo.at, 0.4), transform: `translateY(${(1 - go(c.photo.at, 0.5)) * 30 * u}px)` }}>
           <Img src={resolveAsset(c.photo.src)} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: c.photo.focus ? `${c.photo.focus[0] * 100}% ${c.photo.focus[1] * 100}%` : undefined, transform: `scale(${1.04 + 0.012 * t})` }} />
         </div>
       )}
@@ -85,10 +90,11 @@ export const Feed: React.FC<Skin & { content: FeedContent }> = ({ content: c, ac
       {(c.lines || []).map((l, i) => {
         const p = pop(l.at);
         const n = c.lines!.length;
-        const row = tall ? Math.min(118, 380 / n) : Math.min(170, 690 / n);
+        const row = tall ? Math.min(118, 400 / n) : Math.min(170, 690 / n);
+        const size = (l.tone === "small" ? 44 : l.tone === "great" ? 130 : 104) * (tall ? 0.78 : 1) * (l.tone === "small" ? 1 : fit);
         return p > 0.01 && (
-          <div key={i} style={{ position: "absolute", ...(tall ? { left: 60 * u, right: 60 * u, top: 0.635 * H + i * row * u, textAlign: "center" as const } : { left: 120 * u, width: 0.44 * W, top: (0.42 * H) + (i - n / 2) * row * u }), opacity: Math.min(1, p * 1.4), transform: `translateX(${(1 - p) * -40 * u}px)`,
-            fontFamily: l.tone === "small" ? BODY : heading, fontWeight: 800, fontSize: (l.tone === "small" ? 44 : l.tone === "great" ? 130 : 104) * u * (tall ? 0.78 : 1), lineHeight: 1.08, color: l.tone === "dull" ? "#8A8F99" : l.tone === "great" ? "#C77700" : l.tone === "small" ? MUTED : INK }}>
+          <div key={i} style={{ position: "absolute", ...(tall ? { left: 60 * u, right: 60 * u, top: 0.55 * H + i * row * u, textAlign: "center" as const } : { left: 120 * u, width: 0.44 * W, top: (0.42 * H) + (i - n / 2) * row * u }), opacity: Math.min(1, p * 1.4), transform: `translateX(${(1 - p) * -40 * u}px)`,
+            fontFamily: l.tone === "small" ? BODY : heading, fontWeight: 800, fontSize: size * u, lineHeight: 1.08, color: l.tone === "dull" ? "#8A8F99" : l.tone === "great" ? "#C77700" : l.tone === "small" ? MUTED : INK }}>
             {l.text}
           </div>
         );

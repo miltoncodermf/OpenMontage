@@ -98,7 +98,13 @@ const PageRenderer: React.FC<{
   look: CaptionProps;
 }> = ({ page, fromFrame, fontSize, color, highlightColor, backgroundColor, fontFamily, wordSeparator, direction, bottomOffset, look }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width, height } = useVideoConfig();
+  // Upright, a page a little too long for one line is set smaller, so that captions do not grow into the picture.
+  const upright = height > width;
+  const maxWidth = upright ? 0.88 : 0.8;
+  const ems = [...page.words.map((w) => w.word).join(wordSeparator)].reduce((n, ch) => n + (ch.charCodeAt(0) > 0x2e7f ? 1 : 0.57), 0);
+  const fit = (maxWidth * width - 56) / (ems * fontSize);
+  const size = upright && fit < 1 && fit > 0.76 ? fontSize * fit : fontSize;
 
   // Use global frame time if fromFrame is known, keeping audio and word highlighting strictly frame-locked
   const currentMs = fromFrame !== undefined
@@ -129,14 +135,14 @@ const PageRenderer: React.FC<{
           backgroundColor,
           borderRadius: 12,
           padding: "14px 28px",
-          maxWidth: "80%",
+          maxWidth: `${maxWidth * 100}%`,
           textAlign: "center",
           ...look.boxStyle,
         }}
       >
         <span
           style={{
-            fontSize,
+            fontSize: size,
             fontWeight: 700,
             fontFamily,
             lineHeight: 1.4,

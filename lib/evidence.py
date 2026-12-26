@@ -84,6 +84,8 @@ def evidence_props(asset: dict[str, Any], spec: dict[str, Any], project_dir: Pat
     quote = str(asset.get("quote") or "")
     if spec.get("quote") and plain(spec["quote"]) not in quote:
         raise ValueError(f"{asset_id(asset)}: evidence_spec.quote is not part of the captured quote")
+    if spec.get("mark") and plain(spec["mark"]) not in quote:
+        raise ValueError(f"{asset_id(asset)}: evidence_spec.mark is not part of the captured quote")
     extra: dict[str, Any] = {"mark": spec["mark"]} if spec.get("mark") else {}
     if photo:
         extra["photo"] = {"src": str(_resolve(photo, project_dir).resolve()), "label": source_label(photo), **({"focus": spec["focus"]} if spec.get("focus") else {})}

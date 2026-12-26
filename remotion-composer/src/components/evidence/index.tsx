@@ -125,7 +125,7 @@ const CaptureScene: React.FC<SceneProps & { paper: boolean }> = ({ spec, accentC
       <div
         style={{
           position: "absolute", left: 0, top: 0, width: w, height: h, transformOrigin: "0 0",
-          transform: `translate(${W / 2 - px * z}px, ${H / 2 - py * z}px) scale(${z})`,
+          transform: `translate(${W / 2 - px * z}px, ${H * (isDocument && !tall ? 0.5 - 0.08 * p : 0.5) - py * z}px) scale(${z})`, // a document's line ends up a little higher, clear of the captions
           boxShadow: paper ? `0 ${18 * u}px ${50 * u}px rgba(20,24,32,0.28)` : undefined, background: PAPER,
         }}
       >
@@ -192,10 +192,10 @@ const ArticleCard: React.FC<SceneProps> = ({ spec, accentColor, headingFont }) =
   const { width: W, height: H } = useVideoConfig();
   return (
     <Field accent={accentColor}>
-      <div style={{ position: "absolute", inset: W < H ? `${230 * u}px ${60 * u}px ${460 * u}px` : `${90 * u}px ${90 * u}px ${130 * u}px`, display: "flex", flexDirection: W < H ? "column-reverse" : "row", background: PAPER, borderRadius: 18 * u, overflow: "hidden", transform, boxShadow: `0 ${20 * u}px ${60 * u}px rgba(20,24,32,0.2)` }}>
+      <div style={{ position: "absolute", inset: W < H ? `${230 * u}px ${60 * u}px ${spec.image ? 460 * u : 560 * u}px` : spec.image ? `${90 * u}px ${90 * u}px ${130 * u}px` : `${84 * u}px ${150 * u}px ${258 * u}px`, display: "flex", flexDirection: W < H ? "column-reverse" : "row", background: PAPER, borderRadius: 18 * u, overflow: "hidden", transform, boxShadow: `0 ${20 * u}px ${60 * u}px rgba(20,24,32,0.2)` }}>
         <div style={{ flex: spec.image ? "0 0 58%" : 1, minWidth: 0, padding: `${64 * u}px ${60 * u}px`, boxSizing: "border-box", display: "flex", flexDirection: "column", justifyContent: "center", gap: 28 * u }}>
           <div style={{ fontFamily: BODY, fontSize: 34 * u, fontWeight: 700, color: INK, borderBottom: `${5 * u}px solid ${accentColor}`, paddingBottom: 14 * u, alignSelf: "flex-start" }}>{spec.outlet}</div>
-          <div style={{ fontFamily: headingFont || BODY, fontSize: fitSize(headline, [[45, 92], [80, 76], [120, 62]], 50) * u, fontWeight: 800, lineHeight: 1.12, color: INK, overflowWrap: "anywhere" }}>
+          <div style={{ fontFamily: headingFont || BODY, fontSize: fitSize(headline, [[45, 92], [80, 76], [120, 62]], 50) * (spec.image ? 1 : W < H ? 1.1 : 1.24) * u, fontWeight: 800, lineHeight: 1.12, color: INK, overflowWrap: "anywhere" }}>
             <RevealText text={headline} from={0} seconds={revealSeconds} />
           </div>
           {(spec.author || spec.date) && (
@@ -228,7 +228,7 @@ const QuoteCard: React.FC<SceneProps> = ({ spec, accentColor, headingFont }) => 
       {photo && (
         <div style={{ position: "absolute", overflow: "hidden", ...(tall ? { left: 0, right: 0, top: 0, height: "46%" } : { left: 0, top: 0, bottom: 0, width: "37%" }) }}>
           <Img src={resolveAsset(photo.src)} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: focus, transformOrigin: focus, transform: `scale(${1.02 + frame * 0.00035})` }} />
-          <div style={{ position: "absolute", right: 14 * u, bottom: 14 * u, padding: `${5 * u}px ${12 * u}px`, borderRadius: 6 * u, background: "rgba(16,18,23,0.7)", color: "#FFFFFF", fontFamily: BODY, fontSize: 20 * u, fontWeight: 600 }}>{photo.label}</div>
+          <div style={{ position: "absolute", left: 14 * u, top: 14 * u, padding: `${5 * u}px ${12 * u}px`, borderRadius: 6 * u, background: "rgba(16,18,23,0.6)", color: "#FFFFFF", fontFamily: BODY, fontSize: 20 * u, fontWeight: 600 }}>{photo.label}</div>
         </div>
       )}
       <AbsoluteFill style={{ padding: tall ? `${(photo ? 940 : 200) * u}px ${70 * u}px ${460 * u}px` : `${100 * u}px ${(photo ? 90 : 150) * u}px ${170 * u}px ${photo ? 0.37 * width + 80 * u : 150 * u}px`, justifyContent: "center", transform }}>

@@ -88,6 +88,8 @@ export interface FeedContent {
   /** Dark room with neon light; `quietAt` turns it into calm paper. */
   loud?: boolean;
   quietAt?: number;
+  /** The narrator speaks over the loud room, so the phone leaves room for the captions. */
+  captioned?: boolean;
   /** The arm and lamps of a slot machine, pulled at every swipe. */
   lever?: boolean;
   /** The screen goes dark. */
@@ -103,6 +105,9 @@ export interface CardsContent {
   cards: { name: string; at: number; src?: string; focus?: [number, number]; note?: string; noteAt?: number; strong?: boolean; number?: number }[];
   spotlight?: { card: number; at: number }[];
 }
+
+/** One photo, whole, as a print on the paper. `ratio` is its width divided by its height. */
+export interface PrintContent { src: string; ratio: number; focus?: [number, number]; lines?: { text: string; at: number }[] }
 
 /** `count` small videos fill a wall while the counter runs. */
 export interface WallContent { count: number; label: string; images: { src: string }[]; at: number; seconds: number; note?: { text: string; at: number } }
@@ -155,6 +160,7 @@ export type GraphicSpec = {
   | { template: "feed"; content: FeedContent }
   | { template: "brain"; content: BrainContent }
   | { template: "cards"; content: CardsContent }
+  | { template: "print"; content: PrintContent }
   | { template: "wall"; content: WallContent }
   | { template: "endings"; content: EndingsContent }
   | { template: "word_test"; content: WordTestContent }

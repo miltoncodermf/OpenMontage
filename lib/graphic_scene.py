@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 TEMPLATES = ("map", "globe", "ocean_section", "line_chart", "bar_chart", "big_number", "scale", "chapter", "roadmap", "claim", "status_board", "cause_chain", "credits",
-             "cards", "feed", "wall", "endings", "word_test", "voices", "brain", "star")
+             "cards", "print", "feed", "wall", "endings", "word_test", "voices", "brain", "star")
 NEEDS_SOURCE = {"status_board", "cause_chain", "map", "globe", "ocean_section", "line_chart", "bar_chart", "big_number", "scale", "claim", "wall", "word_test", "brain"}
 SECTION_MARKS = ("warm", "winds", "rise", "cloud", "rain", "cold", "fish", "dry_west", "wet_east")
 CLAIM_STATUS = ("confirmed", "likely", "disputed", "false")
@@ -74,6 +74,8 @@ def events(graphic: dict[str, Any]) -> list[tuple[float, float]]:
     if t == "cards":
         out = [(k["at"], k["at"] + 0.45) for k in c["cards"]] + [(s["at"], s["at"] + 0.4) for s in c.get("spotlight") or []]
         return out + [(k["noteAt"], k["noteAt"] + 0.35) for k in c["cards"] if k.get("noteAt") is not None]
+    if t == "print":
+        return [(0.0, 0.45)] + [(x["at"], x["at"] + 0.4) for x in c.get("lines") or []]
     if t == "feed":
         out = [(x["at"], x["at"] + (x.get("seconds") or 0.3)) for x in c["clips"]] + [(x["at"], x["at"] + 0.3) for x in c.get("lines") or []]
         out += [(c[key], c[key] + 0.6) for key in ("quietAt", "offAt") if c.get(key) is not None]
@@ -225,6 +227,13 @@ def _content_problems(template: str, c: dict[str, Any]) -> list[str]:
             fits("note", k.get("note") or "", 44)
         if any(not 0 <= s["card"] < len(c["cards"]) for s in c.get("spotlight") or []):
             problems.append("spotlight: no such card")
+    elif template == "print":
+        if not 0.4 <= float(c["ratio"]) <= 2.4:
+            problems.append("ratio: width divided by height of the photo, 0.4 to 2.4")
+        if len(c.get("lines") or []) > 3:
+            problems.append("lines: at most 3")
+        for x in c.get("lines") or []:
+            fits("line", x["text"], 18)
     elif template == "feed":
         times = [k["at"] for k in c["clips"]]
         if not times or times[0] != 0 or times != sorted(times):

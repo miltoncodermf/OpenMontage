@@ -11,6 +11,7 @@ import { Feed } from "./Feed";
 import { Globe } from "./Globe";
 import { OceanSection } from "./OceanSection";
 import { BODY, INK, MUTED, Paper, type Skin, Title, useScene } from "./scene";
+import { Print } from "./Print";
 import { StarScene } from "./StarSignal";
 import { Voices } from "./Voices";
 import { Wall } from "./Wall";
@@ -21,7 +22,7 @@ export type { GraphicSpec } from "./types";
 
 const LineChart: React.FC<Skin & { content: LineChartContent }> = ({ content: c, accent, heading }) => {
   const { u, W, H, tall, go, drift } = useScene();
-  const [L, R, T, B] = tall ? [150 * u, W - 190 * u, 440 * u, H - 600 * u] : [190 * u, W - 330 * u, 230 * u, H - 290 * u];
+  const [L, R, T, B] = tall ? [140 * u, W - 235 * u, 440 * u, H - 600 * u] : [190 * u, W - 330 * u, 230 * u, H - 290 * u];
   const xs = c.series.flatMap((s) => s.points.map((p) => p[0]));
   const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
   const X = (x: number) => L + ((x - x0) / (x1 - x0)) * (R - L);
@@ -92,19 +93,23 @@ const LineChart: React.FC<Skin & { content: LineChartContent }> = ({ content: c,
 const BarChart: React.FC<Skin & { content: BarChartContent }> = ({ content: c, accent, heading }) => {
   const { u, H, W, tall, go, drift } = useScene();
   const top = Math.max(...c.bars.map((b) => b.value));
-  const row = tall ? Math.min(210 * u, (H - 930 * u) / c.bars.length) : Math.min(150 * u, (H - 450 * u) / c.bars.length);
+  const n = c.bars.length;
+  const few = !tall && n <= 3; // two or three bars get larger type and stand in the middle
+  const row = tall ? Math.min(210 * u, (H - 930 * u) / n) : Math.min((few ? 190 : 150) * u, (H - 450 * u) / n);
   const bar = tall ? row * 0.42 : row * 0.62;
+  const names = few ? Math.min(620, Math.max(300, 44 + 26.5 * Math.max(...c.bars.map((b) => b.label.length)))) : 400;
+  const values = few ? 480 : 460;
   return (
     <Paper accent={accent}>
       <Title text={c.title} heading={heading} />
-      <div style={{ position: "absolute", left: (tall ? 70 : 100) * u, right: (tall ? 40 : 100) * u, top: (tall ? 420 : 230) * u, transform: `scale(${drift})`, transformOrigin: "0 30%" }}>
+      <div style={{ position: "absolute", left: (tall ? 70 : 100) * u, right: (tall ? 40 : 100) * u, top: tall ? 420 * u : few ? 0.47 * H - (n * row) / 2 : 230 * u, transform: `scale(${drift})`, transformOrigin: "0 30%" }}>
         {c.bars.map((b) => {
           const p = go(b.at, 0.9);
           return (
             <div key={b.label} style={{ height: row, display: "flex", flexWrap: tall ? "wrap" : "nowrap", alignContent: "center", alignItems: "center", fontFamily: BODY, color: INK }}>
-              <div style={{ width: tall ? "100%" : 400 * u, fontSize: (tall ? 42 : 38) * u, marginBottom: tall ? 8 * u : 0, fontWeight: 600, lineHeight: 1.1, opacity: 0.35 + 0.65 * go(b.at, 0.3) }}>{b.label}</div>
-              <div style={{ height: bar, width: ((W - (tall ? 370 : 860) * u) * b.value * p) / top, background: toneColour(b.tone, accent), borderRadius: 8 * u }} />
-              <div style={{ marginLeft: 22 * u, fontSize: 46 * u, fontWeight: 800, fontVariantNumeric: "tabular-nums", opacity: go(b.at, 0.3) }}>{(b.value * p).toFixed(c.decimals ?? 0)}{c.unit}</div>
+              <div style={{ width: tall ? "100%" : names * u, flexShrink: 0, paddingRight: tall ? 0 : 24 * u, boxSizing: "border-box", fontSize: (tall ? 42 : few ? 48 : 38) * u, marginBottom: tall ? 8 * u : 0, fontWeight: 600, lineHeight: 1.1, opacity: 0.35 + 0.65 * go(b.at, 0.3) }}>{b.label}</div>
+              <div style={{ height: bar, width: ((W - (tall ? 370 : names + values) * u) * b.value * p) / top, background: toneColour(b.tone, accent), borderRadius: 8 * u }} />
+              <div style={{ marginLeft: 22 * u, whiteSpace: "nowrap", fontSize: (few ? 58 : 46) * u, fontWeight: 800, fontVariantNumeric: "tabular-nums", opacity: go(b.at, 0.3) }}>{(b.value * p).toFixed(c.decimals ?? 0)}{c.unit}</div>
             </div>
           );
         })}
@@ -348,6 +353,7 @@ export const GraphicScene: React.FC<{ graphic: GraphicSpec; accentColor: string;
     : g.template === "status_board" ? <StatusBoard content={g.content} {...skin} />
     : g.template === "cause_chain" ? <CauseChain content={g.content} {...skin} />
     : g.template === "cards" ? <Cards content={g.content} {...skin} />
+    : g.template === "print" ? <Print content={g.content} {...skin} />
     : g.template === "wall" ? <Wall content={g.content} {...skin} />
     : g.template === "endings" ? <Endings content={g.content} {...skin} />
     : g.template === "word_test" ? <WordTest content={g.content} {...skin} />

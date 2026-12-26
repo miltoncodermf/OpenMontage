@@ -115,7 +115,7 @@ export const Brain: React.FC<Skin & { content: BrainContent }> = ({ content: c, 
       )}
       <div style={{ position: "absolute", ...(tall ? { left: 70 * u, right: 70 * u, top: 0.6 * H } : { left: 100 * u, width: 0.37 * W, top: 0.22 * H }) }}>
         {(c.lines || []).map((l, i) => (
-          <div key={i} style={{ marginBottom: 28 * u, opacity: go(l.at, 0.4), transform: `translateY(${(1 - go(l.at, 0.4)) * 20 * u}px)`, fontFamily: i ? BODY : heading, fontWeight: i ? 700 : 800, fontSize: (i ? 46 : 78) * u, lineHeight: 1.16, color: i ? MUTED : INK }}>{l.text}</div>
+          <div key={i} style={{ marginBottom: (tall ? 20 : 28) * u, opacity: go(l.at, 0.4), transform: `translateY(${(1 - go(l.at, 0.4)) * 20 * u}px)`, fontFamily: i ? BODY : heading, fontWeight: i ? 700 : 800, fontSize: (tall ? (i ? 40 : 66) : i ? 46 : 78) * u, lineHeight: 1.16, color: i ? MUTED : INK }}>{l.text}</div>
         ))}
       </div>
       {c.ages && (
