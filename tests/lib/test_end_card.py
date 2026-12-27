@@ -72,6 +72,21 @@ def test_the_makers_of_many_photos_are_named_together():
     assert "names a photo" in ec.build_credits({"cuts": [cut]}, {"assets": []})["problems"][0]
 
 
+def test_the_voices_of_one_owner_share_a_row_in_a_long_list():
+    def voice(i, day, **more):
+        return {"asset_id": f"v{i}", "asset_type": "spoken_clip", "path": f"/x/v{i}.mp4", "speaker": f"Speaker {i % 2}", "said_on": day, "attribution": "US Senate", "license": "public domain", "width": 1280,
+                "title": f"Speaker {i % 2}, US Senate Committee on a Very Long Name, Washington, DC, {day}", "source_url": f"https://senate.example/{i}", **more}
+    voices = [voice(0, "2019-06-25"), voice(1, "2023-02-14"), voice(2, "2019-06-25"), voice(3, "2025-07-23", speaker="Host", title="Host, A Show, 23 Jul 2025", attribution="A Show", license="fair-use excerpt", width=None)]
+    cuts = [{"id": v["asset_id"], "type": "spoken_clip", "source": v["path"], "in_seconds": i, "out_seconds": i + 1} for i, v in enumerate(voices)]
+    short = ec.build_credits({"cuts": cuts}, {"assets": voices})["media"]
+    assert [r["name"] for r in short] == ["Speaker 0, 25 Jun 2019", "Speaker 1, 14 Feb 2023", "Speaker 0, 25 Jun 2019", "Host, A Show, 23 Jul 2025"]  # a long title never loses its date
+    facts = {"facts": [{"fact_id": f"f{i}", "claim": "c", "outlet": f"Outlet {i}", "source_ref": {"url": f"https://o.example/{i}"}, "published_at": "2026-12-01"} for i in range(13)]}
+    c = ec.build_credits({"cuts": cuts}, {"assets": voices}, facts)
+    assert [(r["name"], r["by"], r["detail"], len(r["urls"])) for r in c["media"]] == [
+        ("Voices, US Senate", "Speaker 0 (25 Jun 2019), Speaker 1 (14 Feb 2023)", "public domain", 3), ("Voices, A Show", "Host (23 Jul 2025)", "fair-use excerpt", 1)]
+    assert ec.end_card_problems(ec.add_end_card({"cuts": cuts}, c), c) == []
+
+
 def test_undated_page_shows_when_it_was_checked():
     facts = {"facts": [{**FACTS["facts"][1], "source_ref": {"kind": "url", "url": "https://x.org/b"}, "outlet": "X Institute"}]}
     row = ec.build_credits({"cuts": []}, {}, facts)["sources"][0]

@@ -28,8 +28,11 @@ def _key(text: str) -> str:
 
 
 def vetting_section(asset_manifest: dict[str, Any], out_dir: Path | str, project_dir: Path | str | None = None,
-                    title: str = "Pictures, clips and quotes", only_ids: set[str] | None = None) -> dict[str, Any]:
-    """Use-or-reject cards for the online assets. Clips play on the page (people speaking with their sound), quotes are marked."""
+                    title: str = "Pictures, clips and quotes", only_ids: set[str] | None = None, small: bool = False) -> dict[str, Any]:
+    """Use-or-reject cards for the online assets. Clips play on the page (people speaking with their sound), quotes are marked.
+
+    With more than five cards the owner can reject some and accept all the others with one tap; ``small`` puts many photos two in a row on a phone.
+    """
     out, items = Path(out_dir), []
     out.mkdir(parents=True, exist_ok=True)
     for a in asset_manifest.get("assets", []):
@@ -39,7 +42,10 @@ def vetting_section(asset_manifest: dict[str, Any], out_dir: Path | str, project
         key, sound_only = _key(aid), kind == "spoken_clip" and not a.get("width")
         item = {"id": aid, "key": key, "sha256": sha256_of(path), "label": source_label(a) or "NO SOURCE LABEL",
                 "line": a.get("supports_line"), "quote": a.get("quote"), "warnings": a.get("warnings") or [], "url": a.get("source_url")}
-        if kind != "spoken_quote" and not sound_only:
+        in_words = kind == "web_evidence" and path.suffix.lower() == ".txt"
+        if in_words:
+            item["text"] = a.get("title")
+        if kind != "spoken_quote" and not sound_only and not in_words:
             still = _thumbnail(path, kind)
             if still is None:
                 raise ValueError(f"{aid}: {path.name} cannot be shown, so it cannot be approved")
@@ -51,10 +57,10 @@ def vetting_section(asset_manifest: dict[str, Any], out_dir: Path | str, project
             notes = clip_notes(a)
             item |= {"notes": notes[:3], "more": notes[3:]}
         if kind == "spoken_clip":
-            name = f"{key}.{'m4a' if sound_only else 'mp4'}"
-            picture = ["-vn"] if sound_only else ["-vf", "scale=640:-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p"]
-            subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(path), *picture, "-af", "loudnorm=I=-16:TP=-1.5", "-ar", "48000", "-c:a", "aac",
-                            "-b:a", "128k", "-movflags", "+faststart", str(out / name)], capture_output=True, timeout=120, check=True)
+            name = f"{key}.{'mp3' if sound_only else 'mp4'}"  # a published page takes MP3 and MP4, not M4A
+            picture = ["-vn", "-c:a", "libmp3lame"] if sound_only else ["-vf", "scale=640:-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart"]
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(path), *picture, "-af", "loudnorm=I=-16:TP=-1.5", "-ar", "48000",
+                            "-b:a", "128k", str(out / name)], capture_output=True, timeout=120, check=True)
             item |= {"media": name, "sound": True, **({} if sound_only else {"poster": f"{key}.jpg"})}
         elif kind == "sourced_clip":
             subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(path), "-an", "-vf", "scale=640:-2", "-c:v", "libx264", "-preset",
@@ -62,7 +68,7 @@ def vetting_section(asset_manifest: dict[str, Any], out_dir: Path | str, project
                            capture_output=True, timeout=120, check=True)
             item |= {"media": f"{key}.mp4", "poster": f"{key}.jpg"}
         items.append(item)
-    return {"title": title, "mode": "each", "key": _key(title), "items": items}
+    return {"title": title, "mode": "each", "key": _key(title), "items": items, "small": small}
 
 
 def pick_section(title: str, options: list[dict[str, Any]], out_dir: Path | str) -> dict[str, Any]:

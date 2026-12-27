@@ -99,14 +99,18 @@ def build_credits(props: dict[str, Any], asset_manifest: dict[str, Any], fact_sh
             photos += [asset_id(a)] if asset_type(a) == "sourced_image" else []
             if not a.get("attribution") or not a.get("license"):
                 problems.append(f"{asset_id(a)}: the record has no {'attribution' if not a.get('attribution') else 'license'}")
+            title, voice = str(a.get("title") or ""), ""
+            if asset_type(a) == "spoken_clip":
+                voice = f"{a.get('speaker')} ({_short_date(a.get('said_on'))})"
+                title = title if len(title) <= NAME_CHARS else f"{a.get('speaker')}, {_short_date(a.get('said_on'))}"
             # Two shots of one film are one credit.
-            media.setdefault((url or asset_id(a), str(a.get("title") or "")), {
-                "name": _shorten(str(a.get("title") or asset_id(a))), "by": str(a.get("attribution") or ""), "detail": str(a.get("license") or ""),
+            media.setdefault((url or asset_id(a), title), {
+                "name": _shorten(title or asset_id(a)), "by": str(a.get("attribution") or ""), "detail": str(a.get("license") or ""),
                 # A sound recording has no picture of its own.
                 **({} if asset_type(a) == "spoken_clip" and not a.get("width") else {"picture": {
                     "src": cut.get("source") or a["path"],
                     "seconds": 0 if asset_type(a) == "sourced_image" else round(float(cut.get("source_in_seconds") or 0) + 1, 2)}}),
-                "urls": [url] if url else [], **({"photo": True} if asset_type(a) == "sourced_image" else {})})
+                "urls": [url] if url else [], **({"photo": True} if asset_type(a) == "sourced_image" else {}), **({"voice": voice} if voice else {})})
 
     undated = []
     for cut in cuts:
@@ -164,7 +168,19 @@ def build_credits(props: dict[str, Any], asset_manifest: dict[str, Any], fact_sh
     if len(photos) > MANY:
         stills = [m for m in shown if m.get("photo")]
         shown = [m for m in shown if not m.get("photo")] + _by_licence(stills)
-    return {"sources": rows, "media": [{k: v for k, v in m.items() if k != "photo"} for m in shown], "problems": list(dict.fromkeys(problems))}
+    if max(len(photos), len(rows)) > MANY:
+        shown = _by_owner([m for m in shown if m.get("voice")]) + [m for m in shown if not m.get("voice")]
+    return {"sources": rows, "media": [{k: v for k, v in m.items() if k not in ("photo", "voice")} for m in shown], "problems": list(dict.fromkeys(problems))}
+
+
+def _by_owner(voices: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """In a long list, the people in one owner's recordings share a row; each clip names its own event on the screen."""
+    rows: dict[tuple[str, str], dict[str, Any]] = {}
+    for v in voices:
+        row = rows.setdefault((v["by"], v["detail"]), {"name": _shorten(f"Voices, {v['by']}"), "by": [], "detail": v["detail"], "urls": []})
+        row["by"] += [v["voice"]] if v["voice"] not in row["by"] else []
+        row["urls"] += v["urls"]
+    return [{**r, "by": ", ".join(r["by"])} for r in rows.values()]
 
 
 def _by_licence(photos: list[dict[str, Any]]) -> list[dict[str, Any]]:

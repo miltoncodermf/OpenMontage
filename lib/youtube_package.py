@@ -8,7 +8,7 @@ reject or what the video does not say. No AI service is called.
             "intro": "Two or three short paragraphs. The first 150 characters show in search and must name the subject.",
             "chapters": [{"cut": "c00", "title": "Three disasters, one cause"}, ...],   # the scene each chapter starts on
             "tags": ["El Niño", "El Nino 2026", ...], "hashtags": ["#ElNino", ...],
-            "source_names": {"example.org": "Example Institute"},                       # optional, for sources without a name
+            "source_names": {"example.org": "Example Institute"},                       # optional; a fact's own `outlet` is used otherwise
             "sources": ["NOAA winter outlook: https://..."],                             # optional, shown but not in the fact sheet
             "credits": ["Globe: NASA Blue Marble"], "notes": ["The narration is an AI voice."],
             "photos_in_comment": True,                                                   # optional, when many photos make the description too long
@@ -28,7 +28,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from lib.evidence import asset_type, is_online, outlet_from_url, source_label
+from lib.evidence import _short_date, asset_type, is_online, outlet_from_url, source_label
 from lib.spoken_clips import rights
 from lib.localized_version import _LATIN_OK, _numbers_kept, _width
 from lib.shorts import sentences
@@ -190,21 +190,24 @@ def _shown(props: dict[str, Any], manifest: dict[str, Any]) -> list[dict[str, An
 
 def sources(props: dict[str, Any], spec: dict[str, Any], manifest: dict[str, Any], facts: dict[str, Any]) -> tuple[list[str], list[str]]:
     """(where the facts come from, whose pictures are shown), one line for each address."""
-    names, said, media = spec.get("source_names") or {}, {}, {}
+    names, said, media, clips = spec.get("source_names") or {}, {}, {}, set()
     for a in _shown(props, manifest):
         url = str(a.get("source_url") or "")
         if asset_type(a) in ("web_evidence", "spoken_quote"):
             said.setdefault(url, f"{source_label(a)}: {url}")
         else:
             title = str(a.get("title") or "Untitled")
-            title = title if len(title) <= 80 else title[:79].rstrip() + "…"
-            media.setdefault(url, f"“{title}”, {a.get('attribution') or outlet_from_url(url)} ({a.get('license') or 'licence not recorded'}): {url}")
+            title = f"“{title if len(title) <= 80 else title[:79].rstrip() + '…'}”"
+            if asset_type(a) == "spoken_clip":
+                title = f"{a.get('speaker')}, {_short_date(a.get('said_on'))}"
+                clips.add(url)
+            media.setdefault(url, f"{title}, {a.get('attribution') or outlet_from_url(url)} ({a.get('license') or 'licence not recorded'}): {url}")
     for f in facts.get("facts", []):
         ref = f.get("source_ref")
         url = f.get("source_url") or (ref.get("url") if isinstance(ref, dict) else "") or ""
-        if url:
+        if url and url not in clips:  # a recording that is both source and footage is listed once, with its clip
             host = outlet_from_url(url)
-            named = source_label({"asset_type": "web_evidence", "outlet": names.get(host, host), "published_at": f.get("published_at")})
+            named = source_label({"asset_type": "web_evidence", "outlet": names.get(host) or f.get("outlet") or host, "published_at": f.get("published_at")})
             said.setdefault(url, f"{named}: {url}")
     return [*said.values(), *(spec.get("sources") or [])], [*media.values(), *(spec.get("credits") or [])]
 
@@ -220,9 +223,9 @@ def _photo_lines(props: dict[str, Any], manifest: dict[str, Any]) -> list[str]:
 
 def description(props: dict[str, Any], spec: dict[str, Any], manifest: dict[str, Any] | None = None, facts: dict[str, Any] | None = None) -> str:
     said, media = sources(props, spec, manifest or {}, facts or {})
-    if spec.get("photos_in_comment"):
-        photos = set(_photo_lines(props, manifest or {}))
-        media = [m for m in media if m not in photos] + ["Photos: who took them, their licences and links are in the first comment."]
+    if spec.get("photos_in_comment"):  # built without the photos: a photo and a clip can come from the same page
+        rest = [a for a in (manifest or {}).get("assets", []) if asset_type(a) != "sourced_image"]
+        media = [*sources(props, spec, {"assets": rest}, {})[1], "Photos: who took them, their licences and links are in the first comment."]
     if any(asset_type(a) == "spoken_clip" and rights(a) == "fair_use" for a in _shown(props, manifest or {})):
         media.append("Fair-use excerpts are short pieces shown for comment and education; they belong to their owners.")
     parts = [spec["intro"].strip()]

@@ -184,6 +184,7 @@ def test_finished_video_is_checked_until_the_owner_said_yes(asset):
 def test_the_same_words_on_a_card(asset, tmp_path):
     card = sc.as_quote({**asset, "source_url": "https://news.example/interview"}, tmp_path / "quotes", outlet="Example News")
     assert sc.clip_problems(card) == [] and source_label(card) == "U.S. Senate hearing, 15 Jan 2026 · Example News"
+    assert source_label({**card, "event": "Example News"}) == "Example News, 15 Jan 2026"
     cut = {"id": "q", "type": "quote_card", "in_seconds": 0, "out_seconds": 6, "evidence": evidence_props(card, {}, kind="quote_card")}
     assert cut["evidence"]["quote"] == QUOTE and cut["evidence"]["author"] == "Jo Doe" and "image" not in cut["evidence"]
     set_approval(card, "approved", by="Owner")
@@ -237,7 +238,7 @@ def test_the_owner_hears_the_clip_and_reads_what_was_said_around_it(asset, tmp_p
     seen, radio, printed = section["items"]
     streams = lambda f: subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(tmp_path / "page" / f)], capture_output=True, text=True).stdout.split()
     assert sorted(streams(seen["media"])) == ["audio", "video"] and seen["sound"] and (tmp_path / "page" / seen["poster"]).is_file()
-    assert radio["media"].endswith(".m4a") and streams(radio["media"]) == ["audio"] and "media" not in printed
+    assert radio["media"].endswith(".mp3") and streams(radio["media"]) == ["audio"] and "media" not in printed
     assert seen["notes"][0] == "Who: Jo Doe, Professor of Pediatrics, Example University" and "Free to use" in seen["notes"][2]
     assert any("harder to stop" in n for n in seen["more"]) and any("govinfo.gov" in n for n in seen["more"])
     assert "narrator reads them" in printed["notes"][2]
@@ -254,7 +255,7 @@ def test_credits_and_subtitles_name_the_speaker(asset):
     spec = {"subject": "apps", "title": "Apps", "intro": "Apps and kids.", "tags": ["apps"], "translation": ["医生查看了这些应用。", "这种设计有个名字。", "然后就停了。"],
             "clips": {"clip-doctor": "乔·多伊：99%的应用|都想让孩子多待一会儿。"}}
     text = description(props, spec, manifest)
-    assert f"“{asset['title']}”, U.S. Senate (fair-use excerpt)" in text and "belong to their owners" in text
+    assert "Jo Doe, 15 Jan 2026, U.S. Senate (fair-use excerpt)" in text and "belong to their owners" in text
     assert not [p for p in problems_in(props, spec, manifest) if not p.startswith("chapters")]
     assert "no translation of the spoken clip clip-doctor" in " ".join(problems_in(props, {**spec, "clips": {}}, manifest))
     cues = subtitles(props, spec["translation"], None, spec["clips"])

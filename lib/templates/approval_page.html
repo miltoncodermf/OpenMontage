@@ -21,6 +21,8 @@ header p{margin:0;max-width:60ch;color:#c9d1d7}
 main{padding:20px 16px 60px}
 h2{font-size:26px;line-height:1.1;margin:24px 0 4px}h2+p{margin:0 0 14px;color:var(--soft)}
 .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.grid.small{gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.small .media img,.small .media video{height:150px;object-fit:cover}.small .txt{padding:8px 10px;font-size:14px}.small .act{padding:0 8px 8px;gap:6px}.small button{padding:6px 4px;font-size:15px}
+.all{display:block;margin:16px 0 0;width:min(100%,420px)}
 article{background:var(--card);display:flex;flex-direction:column;border:3px solid transparent}
 article[data-s=approved]{border-color:var(--ink)}article[data-s=rejected]{border-color:var(--red)}
 .media{position:relative;background:#0c0e10}.media img,.media video{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain}
@@ -45,7 +47,7 @@ a{color:inherit}@media(prefers-reduced-motion:reduce){*{transition:none!importan
 <script>{
 const D=JSON.parse(document.getElementById('data').textContent),$=i=>document.getElementById(i);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const saved={},cards={};let db=null,onlyTodo=false;
+const saved={},cards={},alls=[];let db=null,onlyTodo=false;
 $('title').textContent=D.title;$('intro').textContent=D.intro;
 const say=t=>{$('msg').textContent=t;$('msg').hidden=!t};
 const ask=s=>s.mode==='one'?[s.key]:s.items.map(i=>i.key);
@@ -58,15 +60,16 @@ const paint=()=>{let done=keys.filter(k=>saved[k]).length;
   const st=!d?'':one?(d.choice===i.id?'approved':''):d.status;c.root.dataset.s=st;
   c.yes.setAttribute('aria-pressed',st==='approved');if(c.no)c.no.setAttribute('aria-pressed',st==='rejected');
   if(c.why){c.why.hidden=st!=='rejected';if(document.activeElement!==c.note)c.note.value=d&&d.note||''}
-  c.root.hidden=onlyTodo&&!!d}};
+  c.root.hidden=onlyTodo&&!!d}
+ for(const [s,b] of alls){const n=s.items.filter(i=>!saved[i.key]).length;b.hidden=!n;b.textContent=n===s.items.length?'Use all '+n:'Use the other '+n}};
 let queue=Promise.resolve();
 const save=(k,d)=>{const old=saved[k];if(d)saved[k]=d;else delete saved[k];paint();
  if(!db)return;
  queue=queue.then(()=>d?db.doc('decisions/'+k).set(d):db.doc('decisions/'+k).delete()).then(()=>say(''),()=>{if(saved[k]===d){if(old)saved[k]=old;else delete saved[k]}paint();say('That answer was not saved. Check your connection and tap again.')})};
 const now=()=>new Date().toISOString();
-for(const s of D.sections){const h=el('h2',0,s.title),p=el('p',0,s.mode==='one'?'Pick one.':'Use or reject each one.'),g=el('div','grid'+(s.mode==='one'?' one':''));
- for(const i of s.items){const a=el('article');if(i.media){const m=el('div','media'+(i.media.endsWith('.m4a')?' voice':''));let v;
-   if(/\.(mp4|m4a)$/.test(i.media)){v=el(i.media.endsWith('.m4a')?'audio':'video');v.controls=v.playsInline=true;v.muted=v.loop=!i.sound;v.preload='metadata';if(i.poster)v.poster=i.poster}else{v=el('img');v.loading='lazy';v.alt=i.label||i.text||''}
+for(const s of D.sections){const h=el('h2',0,s.title),p=el('p',0,s.mode==='one'?'Pick one.':s.items.length>5?'Reject the ones you do not want, then use all the others with the button below them.':'Use or reject each one.'),g=el('div','grid'+(s.mode==='one'?' one':'')+(s.small?' small':''));
+ for(const i of s.items){const a=el('article');if(i.media){const m=el('div','media'+(i.media.endsWith('.mp3')?' voice':''));let v;
+   if(/\.(mp4|mp3)$/.test(i.media)){v=el(i.media.endsWith('.mp3')?'audio':'video');v.controls=v.playsInline=true;v.muted=v.loop=!i.sound;v.preload='metadata';if(i.poster)v.poster=i.poster}else{v=el('img');v.loading='lazy';v.alt=i.label||i.text||''}
    v.src=i.media;m.append(v,el('span','n',i.n));a.append(m)}
   const t=el('div','txt');if(i.text)t.append(el('p','big',i.text));if(i.label)t.append(el('p','src',i.label));
   if(i.quote){const q=el('p');q.append(el('q',0,i.quote));t.append(q)}if(i.line)t.append(el('p','for','For the line: '+i.line));
@@ -81,7 +84,8 @@ for(const s of D.sections){const h=el('h2',0,s.title),p=el('p',0,s.mode==='one'?
    c.why=el('div','why');const l=el('label',0,'What is wrong with it? (optional)');c.note=el('input');c.note.id=l.htmlFor='note-'+i.key;c.note.maxLength=300;c.why.append(l,c.note);
    c.note.onchange=()=>{const d=saved[i.key];if(d&&d.status==='rejected')save(i.key,{...d,note:c.note.value.trim()})}}
   a.append(t,b);if(c.why)a.append(c.why);cards[s.key+'/'+i.id]=c;g.append(a)}
- $('main').append(h,p,g)}
+ $('main').append(h,p,g);
+ if(s.mode!=='one'&&s.items.length>5){const b=el('button','all');b.onclick=()=>{for(const i of s.items)if(!saved[i.key])save(i.key,{kind:'vet',asset_id:i.id,status:'approved',sha256:i.sha256,at:now()})};alls.push([s,b]);$('main').append(b)}}
 document.addEventListener('play',e=>{for(const m of document.querySelectorAll('video,audio'))if(m!==e.target)m.pause()},true);
 $('todo').onclick=e=>{onlyTodo=!onlyTodo;e.currentTarget.setAttribute('aria-pressed',onlyTodo);paint()};
 $('copy').onclick=async e=>{const b=e.currentTarget,L=[];

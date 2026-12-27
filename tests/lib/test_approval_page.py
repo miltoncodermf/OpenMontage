@@ -34,6 +34,14 @@ def test_taps_become_approvals_for_the_file_that_was_shown(tmp_path):
     assert m["assets"][1]["approval"]["note"] == "blurry" and "approval" not in m["assets"][2]
 
 
+def test_a_page_kept_as_words_is_shown_as_words_and_many_photos_small(tmp_path):
+    record = tmp_path / "report.txt"
+    record.write_text("Sleep fell by an hour.")
+    m = {"assets": [{"asset_id": "r", "asset_type": "web_evidence", "path": str(record), "title": "Report on sleep", "quote": "Sleep fell by an hour.", "outlet": "Example News", "source_url": "https://example.org/r"}]}
+    words, photos = ap.vetting_section(m, tmp_path / "page"), ap.vetting_section(_manifest(tmp_path), tmp_path / "page", small=True)
+    assert words["items"][0]["text"] == "Report on sleep" and "media" not in words["items"][0] and not words["small"] and photos["small"]
+
+
 def test_pick_one(tmp_path):
     options = [{"id": "a", "text": "Title A"}, {"id": "b", "text": "Title B"}]
     data = _data(ap.build_page([ap.pick_section("Title", options, tmp_path)], tmp_path, "Pick"))["sections"][0]

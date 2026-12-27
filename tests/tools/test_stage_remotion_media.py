@@ -92,3 +92,11 @@ def test_missing_local_file_pass_through(tmp_path):
 
     assert staged == 0
     assert tree["backgroundImage"] == missing
+
+
+def test_captured_page_is_staged(media_file, tmp_path):
+    public_dir = tmp_path / "public"
+    staged, tree = _stage({"type": "document_page", "evidence": {"image": str(media_file), "quote": "no.file"}}, public_dir)
+
+    assert staged == 1 and tree["evidence"]["quote"] == "no.file"
+    assert (public_dir / tree["evidence"]["image"]).is_file()

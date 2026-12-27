@@ -42,6 +42,8 @@ def test_good_package_is_written(tmp_path):
     assert "https://example.org/river" in text and "unused" not in text and "/home/" not in text
     assert files["tags.txt"].read_text() == "Rio flood, rivers\n"
     assert files["subtitles.zh-Hans.srt"].read_text().startswith("1\n00:00:00,000 --> ")
+    named = {"facts": [{**FACTS["facts"][0], "outlet": "Journal of Rivers"}]}
+    assert "Journal of Rivers · 1 Jun 2015: https" in yt.description(_props(), _spec(), MANIFEST, named)
 
 
 def test_many_photos_are_credited_in_the_first_comment(tmp_path):
@@ -54,6 +56,19 @@ def test_many_photos_are_credited_in_the_first_comment(tmp_path):
     text, comment = files["description.txt"].read_text(), files["first-comment.txt"].read_text()
     assert "https://example.org/river" in text and "first comment" in text and "Maker 3" not in text
     assert comment.count("(CC BY 2.0): https://photos.example/") == 30 and "…”" in comment
+
+
+def test_a_spoken_clip_is_listed_once_by_speaker_and_day():
+    page = "https://senate.example/hearing"
+    clip = {"asset_id": "c", "asset_type": "spoken_clip", "path": "/x/c.mp4", "speaker": "Ann Lee", "said_on": "2024-01-31", "attribution": "US Senate", "license": "public domain", "source_url": page,
+            "title": "Ann Lee, " + "a long name of a committee, " * 4 + "31 Jan 2024"}
+    still = {**clip, "asset_id": "s", "asset_type": "sourced_image", "path": "/x/s.jpg", "title": "A frame of the hearing"}
+    props = _props()
+    props["cuts"][0]["graphic"] = {"template": "print", "content": {"src": still["path"], "clip": clip["path"]}}
+    facts = {"facts": [*FACTS["facts"], {"fact_id": "f9", "claim": "c", "outlet": "US Senate", "source_ref": {"url": page}, "published_at": "2024-01-31"}]}
+    text = yt.description(props, _spec(photos_in_comment=True), {"assets": [still, clip]}, facts)
+    assert text.count(page) == 1 and f"Ann Lee, 31 Jan 2024, US Senate (public domain): {page}" in text
+    assert "A frame of the hearing" in yt.first_comment(props, {"assets": [still, clip]})
 
 
 def test_subtitles_follow_the_voice():

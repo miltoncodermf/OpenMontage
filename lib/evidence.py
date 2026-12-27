@@ -57,7 +57,8 @@ def source_label(asset: dict[str, Any]) -> str:
     if asset_type(asset) == "web_evidence":
         parts = [asset.get("outlet") or outlet_from_url(str(asset.get("source_url") or "")), _short_date(asset.get("published_at"))]
     elif asset_type(asset) == "spoken_quote":
-        parts = [", ".join(x for x in (asset.get("event"), _short_date(asset.get("said_on"))) if x), asset.get("outlet")]
+        event, outlet = asset.get("event"), asset.get("outlet")
+        parts = [", ".join(x for x in (event, _short_date(asset.get("said_on"))) if x), outlet if outlet != event else ""]
     else:
         parts = [asset.get("attribution") or outlet_from_url(str(asset.get("source_url") or "")), asset.get("license")]
     text = " · ".join(str(p).strip() for p in parts if p and str(p).strip())
