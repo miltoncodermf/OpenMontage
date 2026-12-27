@@ -68,8 +68,8 @@ const save=(k,d)=>{const old=saved[k];if(d)saved[k]=d;else delete saved[k];paint
  queue=queue.then(()=>d?db.doc('decisions/'+k).set(d):db.doc('decisions/'+k).delete()).then(()=>say(''),()=>{if(saved[k]===d){if(old)saved[k]=old;else delete saved[k]}paint();say('That answer was not saved. Check your connection and tap again.')})};
 const now=()=>new Date().toISOString();
 for(const s of D.sections){const h=el('h2',0,s.title),p=el('p',0,s.mode==='one'?'Pick one.':s.items.length>5?'Reject the ones you do not want, then use all the others with the button below them.':'Use or reject each one.'),g=el('div','grid'+(s.mode==='one'?' one':'')+(s.small?' small':''));
- for(const i of s.items){const a=el('article');if(i.media){const m=el('div','media'+(i.media.endsWith('.m4a')?' voice':''));let v;
-   if(/\.(mp4|m4a)$/.test(i.media)){v=el(i.media.endsWith('.m4a')?'audio':'video');v.controls=v.playsInline=true;v.muted=v.loop=!i.sound;v.preload='metadata';if(i.poster)v.poster=i.poster}else{v=el('img');v.loading='lazy';v.alt=i.label||i.text||''}
+ for(const i of s.items){const a=el('article');if(i.media){const m=el('div','media'+(i.media.endsWith('.mp3')?' voice':''));let v;
+   if(/\.(mp4|mp3)$/.test(i.media)){v=el(i.media.endsWith('.mp3')?'audio':'video');v.controls=v.playsInline=true;v.muted=v.loop=!i.sound;v.preload='metadata';if(i.poster)v.poster=i.poster}else{v=el('img');v.loading='lazy';v.alt=i.label||i.text||''}
    v.src=i.media;m.append(v,el('span','n',i.n));a.append(m)}
   const t=el('div','txt');if(i.text)t.append(el('p','big',i.text));if(i.label)t.append(el('p','src',i.label));
   if(i.quote){const q=el('p');q.append(el('q',0,i.quote));t.append(q)}if(i.line)t.append(el('p','for','For the line: '+i.line));

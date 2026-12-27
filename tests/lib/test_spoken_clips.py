@@ -238,7 +238,7 @@ def test_the_owner_hears_the_clip_and_reads_what_was_said_around_it(asset, tmp_p
     seen, radio, printed = section["items"]
     streams = lambda f: subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(tmp_path / "page" / f)], capture_output=True, text=True).stdout.split()
     assert sorted(streams(seen["media"])) == ["audio", "video"] and seen["sound"] and (tmp_path / "page" / seen["poster"]).is_file()
-    assert radio["media"].endswith(".m4a") and streams(radio["media"]) == ["audio"] and "media" not in printed
+    assert radio["media"].endswith(".mp3") and streams(radio["media"]) == ["audio"] and "media" not in printed
     assert seen["notes"][0] == "Who: Jo Doe, Professor of Pediatrics, Example University" and "Free to use" in seen["notes"][2]
     assert any("harder to stop" in n for n in seen["more"]) and any("govinfo.gov" in n for n in seen["more"])
     assert "narrator reads them" in printed["notes"][2]
