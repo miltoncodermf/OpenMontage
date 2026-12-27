@@ -6,7 +6,7 @@
 
 1. Probe the master with `ffprobe`: 1920×1080, 30 fps, h264 + aac.
 2. Loudness: **−14 LUFS ±1**, true peak **≤ −1 dBTP**.
-3. Black/frozen frames: none unexplained.
+3. Black/frozen frames: none unexplained. Run `python -m lib.motion_check <film> <props.json>`; fix every line it prints or explain it. A big number that flickers while it counts: start it close to its value (`from`).
 4. Caption sync: timestamps monotonic, inside audio bounds, matching speech.
 5. Diagram legibility via the validator (≥ 28 px labels, ≥ 44 px titles, ≥ 4.5:1, ≤ 7 nodes).
 6. **No-fixture check:** no asset path with `TEST_ONLY_` or `tests/fixtures`; presenter assets are beautified-twin assets or the presenter is honestly absent.

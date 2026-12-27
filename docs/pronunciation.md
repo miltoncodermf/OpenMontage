@@ -18,6 +18,7 @@ A name that a voice gets wrong is fixed once:
 - `lib/pronunciation.unlisted(text)` (add `"chinese"` for a Mandarin script) names what nobody has checked yet. Record those in one
   short line, listen, then add each to `terms` or `checked`.
 - A changed entry makes a new recording of the Mandarin passages that contain it; the others are reused.
-- Where kokoro-mlx does not run, `kokoro_sounds(text)` gives the same sounds for kokoro-onnx (`is_phonemes=True`).
+- Where kokoro-mlx does not run, `kokoro_sounds(text)` gives the same sounds for kokoro-onnx (`is_phonemes=True`), also
+  where its dictionary (misaki) cannot be installed. Plain `create(text)` does not read the list.
 
 The list is public: no private names in it.

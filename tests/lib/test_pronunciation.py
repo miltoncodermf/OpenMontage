@@ -94,3 +94,14 @@ def test_the_presenter_voice_is_checked_against_the_written_text(tmp_path, monke
     report = cv.synthesize_narration(tmp_path / "p.json", "Rain reached Kiribati today.", tmp_path / "o.wav")
     assert sent == [["Rain reached Kirri-bass today."]] and checked == ["Rain reached Kiribati today."]
     assert report["pronunciations"] == {"Kiribati": "Kirri-bass"}
+
+
+def test_the_cloud_voice_uses_the_list_without_misaki(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    monkeypatch.setitem(sys.modules, "misaki", None)
+    espeak = SimpleNamespace(phonemize=lambda text, lang: text.lower())
+    monkeypatch.setitem(sys.modules, "kokoro_onnx.tokenizer", SimpleNamespace(Tokenizer=lambda: espeak))
+    monkeypatch.setitem(sys.modules, "kokoro_onnx", SimpleNamespace())
+    assert p.kokoro_sounds("Evan Spiegel's app. (NOAA) agrees") == "evan spˈiɡəlz app. (nˈOə) agrees"
