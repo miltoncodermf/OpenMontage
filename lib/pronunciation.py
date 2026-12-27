@@ -79,9 +79,22 @@ def as_written(heard: str, text: str) -> str:
 
 def kokoro_sounds(text: str, extra: dict[str, str] | None = None) -> str:
     """Sounds for ``kokoro_onnx.Kokoro.create(..., is_phonemes=True)``, the stand-in where kokoro-mlx does not run."""
-    from misaki import en, espeak
+    marked = spoken(text, "kokoro", extra)[0]
+    try:
+        from misaki import en, espeak
+    except ImportError:  # misaki needs spaCy, which has no build for the newest Python: use the espeak inside kokoro-onnx
+        from kokoro_onnx.tokenizer import Tokenizer
 
-    return en.G2P(unk="", british=False, fallback=espeak.EspeakFallback(british=False))(spoken(text, "kokoro", extra)[0])[0]
+        sounds, out, at = Tokenizer().phonemize, [], 0
+        for link in [*_LINK.finditer(marked), None]:
+            part = marked[at: link.start() if link else len(marked)]
+            words = part.strip()
+            out.append(part.replace(words, sounds(words, "en-us")) if re.search(r"\w", words) else part)
+            if link:
+                out.append(link[0].rsplit("(/", 1)[1][:-2])
+                at = link.end()
+        return "".join(out)
+    return en.G2P(unk="", british=False, fallback=espeak.EspeakFallback(british=False))(marked)[0]
 
 
 def unlisted(text: str, voice: str = "english") -> list[str]:
