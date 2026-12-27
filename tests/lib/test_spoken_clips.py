@@ -255,7 +255,7 @@ def test_credits_and_subtitles_name_the_speaker(asset):
     spec = {"subject": "apps", "title": "Apps", "intro": "Apps and kids.", "tags": ["apps"], "translation": ["医生查看了这些应用。", "这种设计有个名字。", "然后就停了。"],
             "clips": {"clip-doctor": "乔·多伊：99%的应用|都想让孩子多待一会儿。"}}
     text = description(props, spec, manifest)
-    assert f"“{asset['title']}”, U.S. Senate (fair-use excerpt)" in text and "belong to their owners" in text
+    assert "Jo Doe, 15 Jan 2026, U.S. Senate (fair-use excerpt)" in text and "belong to their owners" in text
     assert not [p for p in problems_in(props, spec, manifest) if not p.startswith("chapters")]
     assert "no translation of the spoken clip clip-doctor" in " ".join(problems_in(props, {**spec, "clips": {}}, manifest))
     cues = subtitles(props, spec["translation"], None, spec["clips"])

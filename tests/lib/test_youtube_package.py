@@ -58,6 +58,19 @@ def test_many_photos_are_credited_in_the_first_comment(tmp_path):
     assert comment.count("(CC BY 2.0): https://photos.example/") == 30 and "…”" in comment
 
 
+def test_a_spoken_clip_is_listed_once_by_speaker_and_day():
+    page = "https://senate.example/hearing"
+    clip = {"asset_id": "c", "asset_type": "spoken_clip", "path": "/x/c.mp4", "speaker": "Ann Lee", "said_on": "2024-01-31", "attribution": "US Senate", "license": "public domain", "source_url": page,
+            "title": "Ann Lee, " + "a long name of a committee, " * 4 + "31 Jan 2024"}
+    still = {**clip, "asset_id": "s", "asset_type": "sourced_image", "path": "/x/s.jpg", "title": "A frame of the hearing"}
+    props = _props()
+    props["cuts"][0]["graphic"] = {"template": "print", "content": {"src": still["path"], "clip": clip["path"]}}
+    facts = {"facts": [*FACTS["facts"], {"fact_id": "f9", "claim": "c", "outlet": "US Senate", "source_ref": {"url": page}, "published_at": "2024-01-31"}]}
+    text = yt.description(props, _spec(photos_in_comment=True), {"assets": [still, clip]}, facts)
+    assert text.count(page) == 1 and f"Ann Lee, 31 Jan 2024, US Senate (public domain): {page}" in text
+    assert "A frame of the hearing" in yt.first_comment(props, {"assets": [still, clip]})
+
+
 def test_subtitles_follow_the_voice():
     props = _props()
     for language, cues in yt.subtitles(props, ZH).items():
