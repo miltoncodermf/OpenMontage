@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 TEMPLATES = ("map", "globe", "ocean_section", "line_chart", "bar_chart", "big_number", "scale", "chapter", "roadmap", "claim", "status_board", "cause_chain", "credits",
-             "cards", "print", "feed", "wall", "endings", "word_test", "voices", "brain", "star")
+             "cards", "print", "feed", "wall", "endings", "word_test", "voices", "brain", "star", "agenda", "stairs")
 NEEDS_SOURCE = {"status_board", "cause_chain", "map", "globe", "ocean_section", "line_chart", "bar_chart", "big_number", "scale", "claim", "wall", "word_test", "brain"}
 SECTION_MARKS = ("warm", "winds", "rise", "cloud", "rain", "cold", "fish", "dry_west", "wet_east")
 CLAIM_STATUS = ("confirmed", "likely", "disputed", "false")
@@ -67,6 +67,11 @@ def events(graphic: dict[str, Any]) -> list[tuple[float, float]]:
         return [(0.0, 1.0)]
     if t == "roadmap":
         return [(c["at"], c["at"] + 1.2)]
+    if t == "agenda":
+        return [(0.0, 0.2), (c.get("at") or 0.15, (c.get("at") or 0.15) + 0.8)] if c.get("current") else [(0.0, 0.2)] + [(k["at"], k["at"] + 0.55) for k in c["chapters"]]
+    if t == "stairs":
+        out = [(0.0, 0.2)] + [(s["at"], s["at"] + 0.75) for s in c["steps"] if s.get("at") is not None]
+        return out + ([(c["backAt"], c["backAt"] + 1.7)] if c.get("backAt") is not None else [])
     if t == "status_board":
         return [(x["at"], x["at"] + 0.4) for key in ("known", "unknown") for x in c[key]]
     if t == "cause_chain":
@@ -218,6 +223,26 @@ def _content_problems(template: str, c: dict[str, Any]) -> list[str]:
             problems.append("steps: 2 to 6, and current must be one of them")
         for s in c["steps"]:
             fits("step", s, 26)
+    elif template == "agenda":
+        if not 2 <= len(c["chapters"]) <= 6 or not 0 <= (c.get("current") or 0) <= len(c["chapters"]):
+            problems.append("chapters: 2 to 6, and current must be one of them")
+        fits("title", c.get("title") or "", 40)
+        for k in c["chapters"]:
+            fits("name", k["name"], 18)
+            fits("title", k.get("title") or "", 34)
+    elif template == "stairs":
+        if not 2 <= len(c["steps"]) <= 6:
+            problems.append("steps: 2 to 6")
+        fits("title", c.get("title") or "", 44)
+        given = [s.get("at") is not None for s in c["steps"]]
+        if given != sorted(given, reverse=True):
+            problems.append("steps: one cannot be reached before the step in front of it")
+        for s in c["steps"]:
+            fits("label", s["label"], 12)
+            fits("step", s["text"], 18)
+            fits("amount", s.get("amount") or "", 12)
+            if not 0 <= s["level"] <= 1:
+                problems.append(f"{s['text']}: level is 0 (nothing left) to 1 (all of it)")
     elif template == "cards":
         if not 2 <= len(c["cards"]) <= 4:
             problems.append("cards: 2 to 4")

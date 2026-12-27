@@ -3,6 +3,7 @@ import { AbsoluteFill, interpolate } from "remotion";
 import { emWidth, useWords } from "../../lib/language";
 import { SourceLabel } from "../evidence";
 import type { BarChartContent, BigNumberContent, CauseChainContent, ChapterContent, ClaimContent, ClaimStatus, GraphicSpec, LineChartContent, RoadmapContent, ScaleContent, StatusBoardContent } from "./types";
+import { Agenda } from "./Agenda";
 import { Brain } from "./Brain";
 import { Cards } from "./Cards";
 import { Credits } from "./Credits";
@@ -12,6 +13,7 @@ import { Globe } from "./Globe";
 import { OceanSection } from "./OceanSection";
 import { BODY, INK, MUTED, Paper, type Skin, Title, useScene } from "./scene";
 import { Print } from "./Print";
+import { Stairs } from "./Stairs";
 import { StarScene } from "./StarSignal";
 import { Voices } from "./Voices";
 import { Wall } from "./Wall";
@@ -119,17 +121,17 @@ const BarChart: React.FC<Skin & { content: BarChartContent }> = ({ content: c, a
 };
 
 const BigNumber: React.FC<Skin & { content: BigNumberContent }> = ({ content: c, accent, heading }) => {
-  const { u, W, tall, go, drift } = useScene();
+  const { u, W, tall, go, count, drift } = useScene();
   const side = (tall ? 70 : 120) * u;
-  const v = interpolate(go(c.at, c.seconds ?? 1.4), [0, 1], [c.from ?? 0, c.value]);
+  const v = interpolate(count(c.at, c.seconds ?? 1.4), [0, 1], [c.from ?? 0, c.value]);
   const digits = `${c.prefix || ""}${v.toLocaleString("en-US", { minimumFractionDigits: c.decimals ?? 0, maximumFractionDigits: c.decimals ?? 0 })}${c.suffix || ""}`;
   const final = `${c.prefix || ""}${c.value.toLocaleString("en-US", { minimumFractionDigits: c.decimals ?? 0, maximumFractionDigits: c.decimals ?? 0 })}${c.suffix || ""}`;
   return (
     <AbsoluteFill style={{ background: accent, overflow: "hidden" }}>
       <AbsoluteFill style={{ background: "linear-gradient(115deg, rgba(10,14,24,0.18), rgba(10,14,24,0.5))" }} />
       <AbsoluteFill style={{ justifyContent: "center", padding: `0 ${side}px ${(tall ? 330 : 70) * u}px`, transform: `scale(${drift})`, transformOrigin: "0 50%", color: "#FFFFFF" }}>
-        <div style={{ fontFamily: heading, fontWeight: 800, fontSize: tall ? Math.min(430 * u, ((W - 2 * side) * 0.95) / emWidth(final)) : Math.min(430, 3000 / final.length) * u, lineHeight: 0.95, letterSpacing: "-0.03em", fontVariantNumeric: "tabular-nums" }}>{digits}</div>
-        <div style={{ fontFamily: BODY, fontWeight: 700, fontSize: 58 * u, lineHeight: 1.2, marginTop: 34 * u, maxWidth: 1500 * u }}>{c.label}</div>
+        <div style={{ fontFamily: heading, fontWeight: 800, fontSize: tall ? Math.min(430 * u, ((W - 2 * side) * 0.95) / emWidth(final)) : Math.min(430, 3000 / final.length) * u, lineHeight: 0.95, letterSpacing: "-0.03em", fontVariantNumeric: "tabular-nums", opacity: go(c.at, 0.12) }}>{digits}</div>
+        <div style={{ fontFamily: BODY, fontWeight: 700, fontSize: 58 * u, lineHeight: 1.2, marginTop: 34 * u, maxWidth: 1500 * u, textWrap: "balance" }}>{c.label}</div>
         {c.compare && <div style={{ fontFamily: BODY, fontWeight: 600, fontSize: 46 * u, marginTop: 30 * u, opacity: go(c.compare.at), transform: `translateX(${(1 - go(c.compare.at)) * -40 * u}px)` }}>{c.compare.text}</div>}
       </AbsoluteFill>
     </AbsoluteFill>
@@ -350,6 +352,8 @@ export const GraphicScene: React.FC<{ graphic: GraphicSpec; accentColor: string;
     : g.template === "scale" ? <Scale content={g.content} {...skin} />
     : g.template === "chapter" ? <Chapter content={g.content} {...skin} />
     : g.template === "roadmap" ? <Roadmap content={g.content} {...skin} />
+    : g.template === "agenda" ? <Agenda content={g.content} {...skin} />
+    : g.template === "stairs" ? <Stairs content={g.content} {...skin} />
     : g.template === "status_board" ? <StatusBoard content={g.content} {...skin} />
     : g.template === "cause_chain" ? <CauseChain content={g.content} {...skin} />
     : g.template === "cards" ? <Cards content={g.content} {...skin} />

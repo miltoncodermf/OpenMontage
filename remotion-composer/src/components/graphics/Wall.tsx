@@ -6,7 +6,7 @@ import type { WallContent } from "./types";
 
 /** One small video per tile, so that a number can be seen: 260 of them fill the wall while the counter runs. */
 export const Wall: React.FC<Skin & { content: WallContent }> = ({ content: c, accent, heading }) => {
-  const { t, u, W, H, tall, go } = useScene();
+  const { t, u, W, H, tall, go, count } = useScene();
   const images = usePictures(c.images.map((i) => i.src));
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = tall ? { x: 70 * u, y: 0.3 * H, w: W - 140 * u, h: 0.44 * H } : { x: 0.36 * W, y: 0.07 * H, w: 0.6 * W, h: 0.71 * H };
@@ -42,7 +42,7 @@ export const Wall: React.FC<Skin & { content: WallContent }> = ({ content: c, ac
     <Paper accent={accent}>
       <canvas ref={canvas} width={Math.round(box.w)} height={Math.round(box.h)} style={{ position: "absolute", left: box.x, top: box.y }} />
       <div style={{ position: "absolute", ...place }}>
-        <div style={{ fontFamily: heading, fontWeight: 800, fontSize: (tall ? 200 : 250) * u, lineHeight: 0.95, letterSpacing: "-0.04em", color: accent, fontVariantNumeric: "tabular-nums" }}>{Math.round(shown).toLocaleString("en-US")}</div>
+        <div style={{ fontFamily: heading, fontWeight: 800, fontSize: (tall ? 200 : 250) * u, lineHeight: 0.95, letterSpacing: "-0.04em", color: accent, fontVariantNumeric: "tabular-nums" }}>{Math.round(count(c.at, c.seconds, true) * c.count).toLocaleString("en-US")}</div>
         <div style={{ fontFamily: heading, fontWeight: 800, fontSize: 64 * u, lineHeight: 1.1, color: INK, marginTop: 8 * u }}>{c.label}</div>
         {c.note && <div style={{ fontFamily: BODY, fontWeight: 700, fontSize: 46 * u, lineHeight: 1.25, color: MUTED, marginTop: (tall ? 16 : 44) * u, opacity: go(c.note.at, 0.4), transform: `translateY(${(1 - go(c.note.at, 0.4)) * 20 * u}px)` }}>{c.note.text}</div>}
       </div>
