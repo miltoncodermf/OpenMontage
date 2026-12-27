@@ -99,6 +99,12 @@ def test_the_cut_holds_the_whole_sentence_and_nothing_else(recording, tmp_path):
     assert (official["before"], official["after"], official["context_source"]) == ("Many apps, Senator.", "That is hard.", "transcript")
 
 
+def test_the_end_can_be_given(recording, tmp_path):
+    _, mp4, spans = recording
+    asset = _run(tmp_path, action="cut", recording=str(mp4), asset_id="longer", record=RECORD, end=spans[14][1] + 0.4).data["asset"]
+    assert spans[14][1] + 0.35 <= asset["cut_from"][1] < spans[15][0] and asset["heard"] == QUOTE
+
+
 def test_a_sound_only_recording_with_a_cover_picture(recording, tmp_path):
     wav, mp4, _ = recording
     podcast = tmp_path / "podcast.m4a"

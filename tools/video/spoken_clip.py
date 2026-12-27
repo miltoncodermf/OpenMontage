@@ -116,6 +116,7 @@ class SpokenClip(BaseTool):
             "recording": {"type": "string", "description": "File, direct download address or .m3u8 stream of the owner's own copy."},
             "transcript": {"type": "string", "description": "A .vtt, .srt or transcriber .json of the recording, if there is one; saves listening to all of it."},
             "start": {"type": "number", "description": "About where the words are, in seconds. Without it the whole recording is searched."},
+            "end": {"type": "number", "description": "cut: where it should end, in seconds, when the last word was cut short or the laughter after it belongs to the clip."},
             "asset_id": {"type": "string", "description": "For cut: short name of the clip, also the file name."},
             "record": {"type": "object", "description": "For cut: speaker, speaker_role, event, place, said_on, recording_kind, source_url, official_copy, attribution, license "
                                                         "(for example 'public domain', 'CC BY 4.0' or 'fair-use excerpt'), corroborated_by, in_context, later, supports_line, shows_children, "
@@ -194,11 +195,13 @@ class SpokenClip(BaseTool):
         match = next(iter(find_words(said, quote, 1)), None)
         if not match or match["score"] < MIN_SCORE:
             return ToolResult(success=False, error=f"these words are not near {rough:.0f} s; the closest is {match and match['text']!r}", data={"matches": [match] if match else []})
+        if inputs.get("end") is not None:
+            match = {**match, "end": float(inputs["end"])}
         info, first, last = probe(source), match["first"], match["last"]
         sound, base = self._sound(source, max(0.0, match["start"] - offset - 3), match["end"] - match["start"] + 6)
         local = lambda t: t - offset - base
         a, b = quiet_points(sound, local(said[first - 1]["end"]) if first else 0.0, local(match["start"]), local(match["end"]),
-                            local(said[last + 1]["start"]) if last + 1 < len(said) else len(sound) / SR)
+                            local(max(said[last + 1]["start"], match["end"])) if last + 1 < len(said) else len(sound) / SR)
         a, seconds = float(a + base), float(b - a)  # in the file
         tones = [(w["start"] - offset - a, w["end"] - offset - a) for w in said[first:last + 1]
                  if re.sub(r"\W", "", w["word"].lower()) in {re.sub(r"\W", "", x.lower()) for x in inputs.get("bleep") or []}]

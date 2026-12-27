@@ -945,6 +945,7 @@ class VideoCompose(BaseTool):
             "backgroundSrc",
             "backgroundImage",
             "backgroundVideo",
+            "image",  # the captured page of an evidence scene
             "images",
             "presenterVideo",
             "presenterSrc",

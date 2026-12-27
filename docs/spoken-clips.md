@@ -33,7 +33,7 @@ often has sentences that nobody spoke.
    the minute before and after. Read that minute: does the short piece still say what the person meant?
 2. **Fill in the record** (below). Look for a second source with the same words, and for anything the person said or did since.
 3. **Cut it.** `action: cut` with `start` and `record`. The tool cuts in the quiet beside the sentence, listens to the finished clip and
-   compares it with the quote. `data["problems"]` must be `[]`. Look at the clip and listen to it.
+   compares it with the quote. `data["problems"]` must be `[]`. `end` moves the end when the last word was cut short, or to keep the laughter after it. Look at the clip and listen to it.
 4. **Write around it.** The sentence before says who is about to speak and why it matters, the one after says what it means. A clip never
    repeats what the narrator has just said, and `supports_line` is the sentence it proves.
 5. **Approval.** `approval_page.vetting_section` puts each clip on the page with its sound, the right to use it, what was said around it
