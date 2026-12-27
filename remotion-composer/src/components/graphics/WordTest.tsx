@@ -7,7 +7,7 @@ const [GOOD, BAD] = ["#1B7F4B", "#C62F2F"];
 
 /** The lab job of a memory study: words pass by on a screen, and one of them needs a special key. */
 export const WordTest: React.FC<Skin & { content: WordTestContent }> = ({ content: c, accent, heading }) => {
-  const { t, u, W, H, tall, go, pop } = useScene();
+  const { t, u, W, H, tall, go, pop, count } = useScene();
   const now = c.words.filter((w) => w.at <= t).pop();
   const since = now ? t - now.at : 0;
   const pressed = now?.press !== undefined ? interpolate(t, [now.press, now.press + 0.08, now.press + 0.3, now.press + 0.42], [0, 1, 1, 0], clamp) : 0;
@@ -34,7 +34,7 @@ export const WordTest: React.FC<Skin & { content: WordTestContent }> = ({ conten
       {c.score && (
         <div style={{ position: "absolute", ...(tall ? { left: 0.07 * W, width: 0.86 * W, top: 0.565 * H } : { left: 0.6 * W, width: 0.36 * W, top: 0.1 * H }), opacity: go(c.score.at - 0.2, 0.4) }}>
           <div style={{ fontFamily: BODY, fontWeight: 700, fontSize: 44 * u, lineHeight: 1.2, color: MUTED }}>{c.score.label}</div>
-          <div style={{ fontFamily: heading, fontWeight: 800, fontSize: (tall ? 150 : 210) * u, lineHeight: 1, letterSpacing: "-0.03em", color: c.score.low ? BAD : GOOD }}>{Math.round(interpolate(t, [c.score.at, c.score.at + 0.9], [0, c.score.share], clamp))}%</div>
+          <div style={{ fontFamily: heading, fontWeight: 800, fontSize: (tall ? 150 : 210) * u, lineHeight: 1, letterSpacing: "-0.03em", color: c.score.low ? BAD : GOOD }}>{Math.round(count(c.score.at, 0.9, true) * c.score.share)}%</div>
           <div style={{ display: "flex", gap: 14 * u, marginTop: 24 * u, flexWrap: "wrap" }}>
             {Array.from({ length: 10 }, (_, i) => {
               const fill = Math.max(0, Math.min(1, (interpolate(t, [c.score!.at, c.score!.at + 0.9], [0, c.score!.share], clamp) - i * 10) / 10));

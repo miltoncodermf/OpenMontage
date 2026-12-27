@@ -83,6 +83,10 @@ def _scene_sounds(cut: dict[str, Any]) -> list[tuple[float, str, float, str]]:
             out = [(s["at"], "pop-small-in", -2, "step appears") for s in c["steps"]]
         elif t == "chapter":
             out = [(0.3, "whoosh-medium-soft", 0, "chapter card")]
+        elif t == "agenda":
+            out = [((c.get("at") or 0.15) + 0.1, "whoosh-medium-soft", 0, "chapter opens")] if c.get("current") else [(k["at"], "swish-soft", 0, "chapter is named") for k in c["chapters"]]
+        elif t == "stairs":
+            out = [(s["at"] + 0.4, "data-bar-grow", 0, "step appears") for s in c["steps"] if s.get("at") is not None and s["at"] >= 0]
         elif t == "cards":
             out = [(k["at"], "pop-small-in", -2, "card appears") for k in c["cards"]]
         elif t == "feed":

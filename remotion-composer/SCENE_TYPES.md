@@ -74,7 +74,7 @@ End on the receipt: the last `focus` holds the key line or result until the scen
 
 ### Motion graphics
 
-`type: "graphic_scene"` with `graphic: {template, content, source}`. Every `at` is in seconds from the start of the scene. `source` is printed on screen and required for everything but `chapter`, `roadmap`, `cards`, `print`, `feed`, `endings`, `voices`, `star` and `credits`. All templates also have an upright layout. `lib/graphic_scene.graphic_problems(graphic, duration)` must return `[]`. `tone` is `warm`, `cool`, `wet`, `dry` or `accent`. Types: `src/components/graphics/types.ts`. The bottom fifth of the frame is kept free for captions and the source line.
+`type: "graphic_scene"` with `graphic: {template, content, source}`. Every `at` is in seconds from the start of the scene. `source` is printed on screen and required for everything but `chapter`, `roadmap`, `agenda`, `stairs`, `cards`, `print`, `feed`, `endings`, `voices`, `star` and `credits`. All templates also have an upright layout. `lib/graphic_scene.graphic_problems(graphic, duration)` must return `[]`. `tone` is `warm`, `cool`, `wet`, `dry` or `accent`. Types: `src/components/graphics/types.ts`. The bottom fifth of the frame is kept free for captions and the source line.
 
 | `template` | `content` |
 |---|---|
@@ -87,6 +87,8 @@ End on the receipt: the last `focus` holds the key line or result until the scen
 | `scale` | `title`, `unit`, `items[{label, value, at, tone}]` as circles with true areas |
 | `chapter` | `number`, `total`, `title` |
 | `roadmap` | `title`, `steps[]`, `current`, `at` |
+| `agenda` | The chapters as photo strips: `title`, `chapters[{name, title, src, focus, at}]` (2 to 6), each opening at its `at`. With `current` the same board comes back before a chapter: that strip opens wide with its full `title` at `at`, the finished ones are ticked. For long videos: once near the start, then before every chapter |
+| `stairs` | A plan in steps that goes down to zero (or up): `title`, `steps[{label, text, level, amount, at}]` with `level` 0 to 1 for how much is left; a step without `at` is only outlined, so the scene can come back with one step more. `backAt` sends the marker one step back and on again |
 | `claim` | `claim`, `status` (`confirmed`, `likely`, `disputed`, `false`), `at`, `reason` |
 | `status_board` | News: `asOf` (date), `known[{text, at}]`, `unknown[{text, at}]`, 1 to 3 lines each |
 | `cause_chain` | Science: `title`, `steps[{text, at}]` (3 to 5), `loopAt` when the last step feeds the first |

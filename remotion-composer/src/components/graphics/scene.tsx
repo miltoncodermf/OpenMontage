@@ -19,6 +19,11 @@ export const useScene = () => {
     drift: interpolate(frame, [0, durationInFrames], [1, 1.04], clamp),
     /** 0 to 1 starting exactly on the cue. */
     go: (at: number, seconds = 0.5) => interpolate(frame / fps, [at, at + seconds], [0, 1], { ...clamp, easing: out }),
+    /** The same for a number that runs: ten values a second, because thirty flicker. `even` for one that keeps pace with a bar. */
+    count: (at: number, seconds = 0.5, even = false) => {
+      const now = at + Math.floor((frame / fps - at) * 10) / 10;
+      return frame / fps >= at + seconds ? 1 : interpolate(now, [at, at + seconds], [0, 1], { ...clamp, easing: even ? Easing.linear : out });
+    },
     pop: (at: number) => spring({ frame: frame - Math.round(at * fps), fps, config: { damping: 14, stiffness: 150 } }),
   };
 };

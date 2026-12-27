@@ -1,5 +1,6 @@
 import React from "react";
 import { Img } from "remotion";
+import { emWidth } from "../../lib/language";
 import { resolveAsset } from "../../lib/resolveAsset";
 import { INK, Paper, type Skin, useScene } from "./scene";
 import type { PrintContent } from "./types";
@@ -16,6 +17,9 @@ export const Print: React.FC<Skin & { content: PrintContent }> = ({ content: c, 
   const focus = c.focus ? `${c.focus[0] * 100}% ${c.focus[1] * 100}%` : "50% 50%";
   const p = go(0, 0.45);
   const row = tall ? 118 : 138;
+  // Every line stays on one row: the longest one sets the size of all.
+  const space = tall ? W - 120 * u : W - x - w - 130 * u;
+  const size = Math.min((tall ? 84 : 88) * u, (0.97 * space) / Math.max(1, ...lines.map((l) => emWidth(l.text))));
   return (
     <Paper accent={accent}>
       <div style={{ position: "absolute", left: x, top: y, width: w, height: h, boxSizing: "border-box", border: `${12 * u}px solid #FFFFFF`, background: "#FFFFFF", boxShadow: `0 ${20 * u}px ${56 * u}px rgba(10,14,22,0.26)`, overflow: "hidden", opacity: 0.4 + 0.6 * p, transform: `translateY(${(1 - p) * 26 * u}px)` }}>
@@ -23,7 +27,7 @@ export const Print: React.FC<Skin & { content: PrintContent }> = ({ content: c, 
       </div>
       {lines.map((l, i) => (
         <div key={i} style={{ position: "absolute", ...(tall ? { left: 60 * u, right: 60 * u, top: 0.55 * H + i * row * u, textAlign: "center" as const } : { left: x + w + 70 * u, right: 60 * u, top: 0.41 * H + (i - lines.length / 2) * row * u }),
-          fontFamily: heading, fontWeight: 800, fontSize: (tall ? 84 : 88) * u, lineHeight: 1.1, color: INK, opacity: Math.min(1, pop(l.at) * 1.4), transform: `translateX(${(1 - pop(l.at)) * -30 * u}px)` }}>{l.text}</div>
+          fontFamily: heading, fontWeight: 800, fontSize: size, lineHeight: 1.1, color: INK, opacity: Math.min(1, pop(l.at) * 1.4), transform: `translateX(${(1 - pop(l.at)) * -30 * u}px)` }}>{l.text}</div>
       ))}
     </Paper>
   );

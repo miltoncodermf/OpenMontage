@@ -17,13 +17,19 @@ export const Cards: React.FC<Skin & { content: CardsContent }> = ({ content: c, 
   const cw = Math.min((area.w - gap * (columns - 1)) / columns, tall ? area.w : (n === 2 ? 700 : 560) * u);
   const ch = (area.h - gap * (rows - 1)) / rows;
   const x0 = area.x + (area.w - cw * columns - gap * (columns - 1)) / 2;
-  const lit = (c.spotlight || []).filter((s) => s.at <= t).pop();
+  const lights = (c.spotlight || []).filter((s) => s.at <= t);
+  const [lit, before] = [lights[lights.length - 1], lights[lights.length - 2]];
+  /** How far a card has stepped back, 0 to 1, also while the light moves on from another card. */
+  const stepped = (i: number) => {
+    const from = before && before.card !== i ? 1 : 0;
+    return lit ? from + ((lit.card !== i ? 1 : 0) - from) * go(lit.at, 0.4) : 0;
+  };
   return (
     <Paper accent={accent}>
       {c.title && <Title text={c.title} heading={heading} />}
       {c.cards.map((k, i) => {
         const p = go(k.at, 0.45);
-        const back = lit && lit.card !== i ? go(lit.at, 0.4) : 0;
+        const back = stepped(i);
         const note = k.note ? go(k.noteAt ?? k.at + 0.3, 0.35) : 0;
         const focus = k.focus ? `${k.focus[0] * 100}% ${k.focus[1] * 100}%` : "50% 30%";
         return (
@@ -36,8 +42,8 @@ export const Cards: React.FC<Skin & { content: CardsContent }> = ({ content: c, 
             )}
             {k.number !== undefined && <div style={{ position: "absolute", left: 20 * u, top: 20 * u, width: 92 * u, height: 92 * u, borderRadius: "50%", background: accent, color: "#FFFFFF", fontFamily: heading, fontWeight: 800, fontSize: 54 * u, lineHeight: `${92 * u}px`, textAlign: "center" }}>{k.number}</div>}
             <div style={{ padding: `${24 * u}px ${28 * u}px ${28 * u}px`, ...(side ? { alignSelf: "center" } : { flexShrink: 0 }) }}>
-              <div style={{ fontFamily: heading, fontWeight: 800, fontSize: (n > 3 && !side ? 42 : 50) * u, lineHeight: 1.12, color: INK }}>{k.name}</div>
-              {k.note && <div style={{ fontFamily: BODY, fontWeight: 700, fontSize: (n > 3 && !side ? 32 : 36) * u, lineHeight: 1.25, color: k.strong ? accent : MUTED, marginTop: 8 * u, opacity: note }}>{k.note}</div>}
+              <div style={{ fontFamily: heading, fontWeight: 800, fontSize: (n > 3 && !side ? 42 : 50) * u, lineHeight: 1.12, color: INK, textWrap: "balance" }}>{k.name}</div>
+              {k.note && <div style={{ fontFamily: BODY, fontWeight: 700, fontSize: (n > 3 && !side ? 32 : 36) * u, lineHeight: 1.25, color: k.strong ? accent : MUTED, marginTop: 8 * u, opacity: note, textWrap: "balance" }}>{k.note}</div>}
             </div>
           </div>
         );

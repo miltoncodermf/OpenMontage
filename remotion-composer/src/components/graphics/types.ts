@@ -71,6 +71,10 @@ export interface BigNumberContent {
 
 export interface ScaleContent { title: string; unit?: string; items: { label: string; value: number; at: number; tone?: Tone }[] }
 export interface ChapterContent { number: number; total: number; title: string }
+/** The chapters as photo strips: `name` on the strip, `title` on the open one. Without `current` each strip opens at its `at`; with it that chapter opens at `at` and the finished ones are ticked. */
+export interface AgendaContent { title?: string; chapters: { name: string; title?: string; src: string; focus?: [number, number]; at?: number }[]; current?: number; at?: number }
+/** A plan in steps. `level` (0 to 1) is how much is left; a step without `at` is still to come and only outlined. At `backAt` the marker goes one step back and on again. */
+export interface StairsContent { title?: string; steps: { label: string; text: string; level: number; amount?: string; at?: number }[]; backAt?: number }
 export interface RoadmapContent { title?: string; steps: string[]; current: number; at: number }
 export type ClaimStatus = "confirmed" | "likely" | "disputed" | "false";
 export interface ClaimContent { claim: string; status: ClaimStatus; at: number; reason?: string }
@@ -175,6 +179,8 @@ export type GraphicSpec = {
   | { template: "scale"; content: ScaleContent }
   | { template: "chapter"; content: ChapterContent }
   | { template: "roadmap"; content: RoadmapContent }
+  | { template: "agenda"; content: AgendaContent }
+  | { template: "stairs"; content: StairsContent }
   | { template: "claim"; content: ClaimContent }
   | { template: "credits"; content: CreditsContent }
 );

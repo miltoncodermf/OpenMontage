@@ -39,6 +39,10 @@ CARDS = {"template": "cards", "content": {"title": "The people behind the apps",
                                           "spotlight": [{"card": 1, "at": 5}]}}
 PRINT = {"template": "print", "content": {"src": "a.jpg", "ratio": 1.5, "lines": [{"text": "467 adults", "at": 1}, {"text": "2 weeks", "at": 3}]}}
 
+AGENDA = {"template": "agenda", "content": {"title": "What this film shows", "chapters": [{"name": "The trick", "src": "a.jpg", "at": 0.3}, {"name": "The way out", "title": "The way out", "src": "b.jpg", "at": 2}]}}
+STAIRS = {"template": "stairs", "content": {"title": "Four weeks to zero", "steps": [{"label": "Week 1", "text": "Count", "level": 1, "amount": "as usual", "at": 0.3},
+                                                                                     {"label": "Week 2", "text": "Cut in half", "level": 0.5, "at": 2}, {"label": "Week 3", "text": "Zero", "level": 0}]}}
+
 
 def change(graphic, **content):
     g = copy.deepcopy(graphic)
@@ -51,8 +55,10 @@ def test_good_scenes_pass():
     assert graphic_problems(MAP, 7) == []
     assert graphic_problems(GLOBE, 6) == []
     assert graphic_problems(SECTION, 7) == []
-    for scene in (FEED, WALL, ENDINGS, WORDS, VOICES, BRAIN, STAR, CARDS, PRINT):
+    for scene in (FEED, WALL, ENDINGS, WORDS, VOICES, BRAIN, STAR, CARDS, PRINT, AGENDA, STAIRS):
         assert graphic_problems(scene, 7) == [], scene["template"]
+    assert graphic_problems(change(AGENDA, current=2, at=0.2), 3) == []
+    assert graphic_problems(change(STAIRS, backAt=4), 7) == []
     assert graphic_problems({"template": "chapter", "content": {"number": 1, "total": 3, "title": "What it is"}}, 3) == []
 
 
@@ -83,6 +89,10 @@ def test_good_scenes_pass():
     (change(CARDS, spotlight=[]), 11, "nothing new"),
     (change(PRINT, ratio=4), 6, "ratio"),
     (change(PRINT, lines=[{"text": "Far too long for a line beside it", "at": 1}]), 6, "line"),
+    (change(AGENDA, current=3), 3, "current must be one of them"),
+    (change(AGENDA, chapters=[{"name": "The trick", "src": "a.jpg"}, {"name": "The way out", "src": "b.jpg", "at": 1}]), 4, "malformed: 'at'"),
+    (change(STAIRS, steps=[{"label": "Week 1", "text": "Count", "level": 1}, {"label": "Week 2", "text": "Zero", "level": 0, "at": 1}]), 4, "before the step in front"),
+    (change(STAIRS, steps=[{"label": "Week 1", "text": "Count", "level": 7, "at": 0}, {"label": "Week 2", "text": "Zero", "level": 0, "at": 1}]), 4, "level is 0"),
     (change(BRAIN, ages={"at": 3, "seconds": 3, "from": 10, "to": 20, "done": [25, 29], "label": "Age"}), 7, "follow each other"),
 ])
 def test_bad_scenes_are_refused(graphic, seconds, why):
