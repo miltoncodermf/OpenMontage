@@ -6,6 +6,7 @@ import re
 from PIL import Image
 
 from lib import approval_page as ap
+from lib.evidence import set_approval
 
 
 def _manifest(tmp_path):
@@ -40,6 +41,14 @@ def test_a_page_kept_as_words_is_shown_as_words_and_many_photos_small(tmp_path):
     m = {"assets": [{"asset_id": "r", "asset_type": "web_evidence", "path": str(record), "title": "Report on sleep", "quote": "Sleep fell by an hour.", "outlet": "Example News", "source_url": "https://example.org/r"}]}
     words, photos = ap.vetting_section(m, tmp_path / "page"), ap.vetting_section(_manifest(tmp_path), tmp_path / "page", small=True)
     assert words["items"][0]["text"] == "Report on sleep" and "media" not in words["items"][0] and not words["small"] and photos["small"]
+
+
+def test_a_file_approved_before_asks_for_nothing_until_it_changes(tmp_path):
+    m = _manifest(tmp_path)
+    for a in m["assets"][:2]:
+        set_approval(a, "approved", by="Owner")
+    Image.new("RGB", (800, 450), "white").save(m["assets"][1]["path"])  # replaced since
+    assert [i.get("in_use", False) for i in ap.vetting_section(m, tmp_path / "page")["items"]] == [True, False, False]
 
 
 def test_pick_one(tmp_path):
