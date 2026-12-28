@@ -1,6 +1,7 @@
 // Render frame ranges of one composition with a single bundle and browser. Called by lib/incremental_render.py:
 //   node render-parts.mjs job.json
 // Each part is written under a temporary name and renamed when complete, so an interrupted run keeps finished parts.
+// Several of these can work on one job: a part belongs to the one that first writes its name into the job's "claims" folder.
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -17,6 +18,16 @@ const shared = {
   ...(job.timeoutMs ? { timeoutInMilliseconds: job.timeoutMs } : {}),
 };
 const browser = await openBrowser("chrome", { browserExecutable: shared.browserExecutable, chromiumOptions: shared.chromiumOptions });
+const take = (output) => {
+  if (!job.claims) return true;
+  try {
+    fs.writeFileSync(path.join(job.claims, path.basename(output)), "", { flag: "wx" });
+    return true;
+  } catch (e) {
+    if (e.code === "EEXIST") return false;
+    throw e;
+  }
+};
 const compositionFor = async (inputProps) => {
   const c = await selectComposition({ ...shared, puppeteerInstance: browser, id: job.composition, inputProps });
   return { ...c, ...(job.width ? { width: job.width, height: job.height } : {}) };
@@ -26,6 +37,7 @@ try {
     const composition = await compositionFor(job.props);
     if (composition.durationInFrames !== job.frames) throw new Error(`expected ${job.frames} frames, composition has ${composition.durationInFrames}`);
     for (const part of job.parts) {
+      if (!take(part.output)) continue;
       const tmp = part.output.replace(/\.mp4$/, `.${process.pid}.tmp.mp4`);
       await renderMedia({
         ...shared, puppeteerInstance: browser, composition, inputProps: job.props, codec: "h264", crf: 18, muted: true,
@@ -35,7 +47,7 @@ try {
       console.log(`part ${part.from}-${part.to}`);
     }
   }
-  if (job.audio) {
+  if (job.audio && take(job.audio.output)) {
     const tmp = job.audio.output.replace(/\.wav$/, `.${process.pid}.tmp.wav`);
     await renderMedia({
       ...shared, puppeteerInstance: browser, composition: await compositionFor(job.audio.props), inputProps: job.audio.props,

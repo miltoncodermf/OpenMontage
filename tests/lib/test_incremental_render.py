@@ -1,8 +1,11 @@
 """Only parts whose pixels can change get a new key, and every such change does."""
 
 import copy
+import json
+from pathlib import Path
 
-from lib.incremental_render import _caption_pages, plan_parts, total_frames
+from lib import incremental_render
+from lib.incremental_render import _caption_pages, browsers_for, plan_parts, render_incremental, total_frames
 
 
 def _props():
@@ -61,6 +64,24 @@ def test_a_scene_that_only_moved_is_not_rendered_again(tmp_path):
     assert plan_parts(padded, [tmp_path], {})[2]["key"] != still[2]
     # Text over the moving background of the composition does depend on the time.
     assert moved(7.3, {"type": "text_card"})[2] != moved(0, {"type": "text_card"})[2]
+
+
+def test_two_browsers_share_the_parts_when_there_is_no_graphics_card(tmp_path, monkeypatch):
+    assert [browsers_for("swangle", 9, cores=c) for c in (1, 4, 32)] == [1, 2, 4]
+    assert browsers_for("angle", 9, cores=32) == browsers_for("swangle", 1, cores=32) == browsers_for("swangle", 0, cores=32) == 1
+    cache, jobs = tmp_path / "cache", []
+
+    def run(cmd, timeout, cwd):
+        if cmd[0] == "node":
+            jobs.append(json.loads(Path(cmd[2]).read_text()))
+            assert Path(jobs[-1]["claims"]).is_dir()
+        for p in jobs[-1]["parts"]:
+            Path(p["output"]).write_bytes(b"x")
+    monkeypatch.setattr(incremental_render.os, "cpu_count", lambda: 4)
+    monkeypatch.setattr(incremental_render, "_frame_count", lambda path: 360)
+    report = render_incremental({**_props(), "audio": {}}, tmp_path / "out.mp4", cache, run, gl="swangle")
+    assert len(jobs) == 2 and jobs[0] == jobs[1] and report["scenes_rendered"] == 3
+    assert sorted(f.suffix for f in cache.iterdir()) == [".mp4"] * 3  # the job and the claims are gone
 
 
 def test_caption_pages_match_the_composition():
