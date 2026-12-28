@@ -123,14 +123,16 @@ const BarChart: React.FC<Skin & { content: BarChartContent }> = ({ content: c, a
 const BigNumber: React.FC<Skin & { content: BigNumberContent }> = ({ content: c, accent, heading }) => {
   const { u, W, tall, go, count, drift } = useScene();
   const side = (tall ? 70 : 120) * u;
-  const v = interpolate(count(c.at, c.seconds ?? 1.4), [0, 1], [c.from ?? 0, c.value]);
-  const digits = `${c.prefix || ""}${v.toLocaleString("en-US", { minimumFractionDigits: c.decimals ?? 0, maximumFractionDigits: c.decimals ?? 0 })}${c.suffix || ""}`;
-  const final = `${c.prefix || ""}${c.value.toLocaleString("en-US", { minimumFractionDigits: c.decimals ?? 0, maximumFractionDigits: c.decimals ?? 0 })}${c.suffix || ""}`;
+  const write = (n: number) => `${c.prefix || ""}${n.toLocaleString("en-US", { minimumFractionDigits: c.decimals ?? 0, maximumFractionDigits: c.decimals ?? 0 })}${c.suffix || ""}`;
+  const [start, end] = [c.from ?? 0, c.value].map(write);
+  const widest = emWidth(start) > emWidth(end) ? start : end; // a number that counts down is widest at its start
   return (
     <AbsoluteFill style={{ background: accent, overflow: "hidden" }}>
       <AbsoluteFill style={{ background: "linear-gradient(115deg, rgba(10,14,24,0.18), rgba(10,14,24,0.5))" }} />
       <AbsoluteFill style={{ justifyContent: "center", padding: `0 ${side}px ${(tall ? 330 : 70) * u}px`, transform: `scale(${drift})`, transformOrigin: "0 50%", color: "#FFFFFF" }}>
-        <div style={{ fontFamily: heading, fontWeight: 800, fontSize: tall ? Math.min(430 * u, ((W - 2 * side) * 0.95) / emWidth(final)) : Math.min(430, 3000 / final.length) * u, lineHeight: 0.95, letterSpacing: "-0.03em", fontVariantNumeric: "tabular-nums", opacity: go(c.at, 0.12) }}>{digits}</div>
+        <div style={{ fontFamily: heading, fontWeight: 800, fontSize: tall ? Math.min(430 * u, ((W - 2 * side) * 0.95) / emWidth(widest)) : Math.min(430, 3000 / widest.length) * u, lineHeight: 0.95, letterSpacing: "-0.03em", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", opacity: go(c.at, 0.12) }}>
+          {write(interpolate(count(c.at, c.seconds ?? 1.4), [0, 1], [c.from ?? 0, c.value]))}
+        </div>
         <div style={{ fontFamily: BODY, fontWeight: 700, fontSize: 58 * u, lineHeight: 1.2, marginTop: 34 * u, maxWidth: 1500 * u, textWrap: "balance" }}>{c.label}</div>
         {c.compare && <div style={{ fontFamily: BODY, fontWeight: 600, fontSize: 46 * u, marginTop: 30 * u, opacity: go(c.compare.at), transform: `translateX(${(1 - go(c.compare.at)) * -40 * u}px)` }}>{c.compare.text}</div>}
       </AbsoluteFill>

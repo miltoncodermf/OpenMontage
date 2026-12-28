@@ -1,6 +1,10 @@
 """WS6: maps, charts and cards carry a source, build on cue and never stand still."""
 
 import copy
+import json
+import shutil
+import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -126,3 +130,16 @@ def test_only_3d_scenes_ask_for_webgl():
 
     assert VideoCompose._gl_args({"cuts": [{"graphic": MAP}, {"type": "video"}]}) == []
     assert VideoCompose._gl_args({"cuts": [{"graphic": GLOBE}]})[0].startswith("--gl=")
+
+
+def test_a_big_number_is_sized_for_the_wider_end_of_its_count():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node unavailable")
+    src = Path(__file__).parents[2] / "remotion-composer/src"
+    width = "const emWidth" + (src / "lib/language.ts").read_text(encoding="utf-8").split("export const emWidth", 1)[1].replace("(text: string)", "(text)")
+    scene = (src / "components/graphics/index.tsx").read_text(encoding="utf-8").split("const BigNumber", 1)[1]
+    lines = "const write" + scene.split("const write", 1)[1].split("return (", 1)[0].replace("(n: number)", "(n)")
+    counts = [{"from": 115, "value": 0, "suffix": " minutes"}, {"value": 40, "suffix": " minutes"}, {"from": 98290, "value": 98299}, {"value": 1.91, "decimals": 2, "prefix": "€"}]
+    script = f"{width}; const f = (c) => {{ {lines} return widest; }}; console.log(JSON.stringify({json.dumps(counts)}.map(f)))"
+    assert json.loads(subprocess.check_output([node, "-e", script], text=True, encoding="utf-8")) == ["115 minutes", "40 minutes", "98,299", "€1.91"]
