@@ -32,6 +32,7 @@ def vetting_section(asset_manifest: dict[str, Any], out_dir: Path | str, project
     """Use-or-reject cards for the online assets. Clips play on the page (people speaking with their sound), quotes are marked.
 
     With more than five cards the owner can reject some and accept all the others with one tap; ``small`` puts many photos two in a row on a phone.
+    A file whose record already holds an approval of exactly this file is shown as in use and asks for nothing, but can still be rejected.
     """
     out, items = Path(out_dir), []
     out.mkdir(parents=True, exist_ok=True)
@@ -42,6 +43,9 @@ def vetting_section(asset_manifest: dict[str, Any], out_dir: Path | str, project
         key, sound_only = _key(aid), kind == "spoken_clip" and not a.get("width")
         item = {"id": aid, "key": key, "sha256": sha256_of(path), "label": source_label(a) or "NO SOURCE LABEL",
                 "line": a.get("supports_line"), "quote": a.get("quote"), "warnings": a.get("warnings") or [], "url": a.get("source_url")}
+        approval = a.get("approval") or {}
+        if approval.get("status") == "approved" and approval.get("sha256") == item["sha256"]:
+            item["in_use"] = True
         in_words = kind == "web_evidence" and path.suffix.lower() == ".txt"
         if in_words:
             item["text"] = a.get("title")

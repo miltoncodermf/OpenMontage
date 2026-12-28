@@ -6,6 +6,7 @@ Parts that are already stored are reused; the rest are rendered and joined witho
 because something was put in or taken out before it, is reused too: move by tenths of a second, which are whole frames and
 whole milliseconds. Scenes that let the moving background through also depend on their position in the video.
 The sound is one separate track, so a new voice take or music level does not touch the picture.
+A browser that draws without a graphics card does so on one core, so several browsers share the parts there.
 """
 
 from __future__ import annotations
@@ -15,8 +16,10 @@ import json
 import math
 import os
 import re
+import shutil
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable
 
@@ -126,6 +129,12 @@ def _frame_count(path: Path) -> int:
     return int(out.strip().strip(",") or 0)
 
 
+def browsers_for(gl: str | None, parts: int, cores: int | None = None) -> int:
+    """How many browsers render at the same time: one for every two cores without a graphics card, otherwise one."""
+    cores = cores or os.cpu_count() or 1
+    return max(1, min(parts, cores // 2, 4)) if gl in ("swangle", "swiftshader") else 1
+
+
 def render_incremental(props: dict[str, Any], output: Path, cache_dir: Path | str, run: Callable[..., Any], *,
                        public_dir: Path | None = None, gl: str | None = None, browser: str | None = None,
                        concurrency: int | None = None, size: tuple[int, int] | None = None, timeout_ms: int | None = None,
@@ -149,18 +158,22 @@ def render_incremental(props: dict[str, Any], output: Path, cache_dir: Path | st
                    "overlays": [], "captions": [], "audio": sound, "tailPaddingSeconds": 0}
     started = time.time()
     if missing or (has_sound and not audio.is_file()):
-        job = cache / f"job-{os.getpid()}.json"
+        job, claims = cache / f"job-{os.getpid()}.json", cache / f"claims-{os.getpid()}"
+        shutil.rmtree(claims, ignore_errors=True)
+        claims.mkdir()
         job.write_text(json.dumps({
             "composition": "Explainer", "props": props, "frames": frames, "publicDir": str(public_dir) if public_dir else None, "gl": gl,
-            "browserExecutable": browser, "concurrency": concurrency, "timeoutMs": timeout_ms,
+            "browserExecutable": browser, "concurrency": concurrency, "timeoutMs": timeout_ms, "claims": str(claims),
             **({"width": size[0], "height": size[1]} if size else {}),
             "parts": [{"from": p["from"], "to": p["to"], "output": str(p["file"])} for p in missing],
             "audio": {"props": audio_props, "output": str(audio)} if has_sound and not audio.is_file() else None,
         }), encoding="utf-8")
         try:
-            run(["node", str(COMPOSER_DIR / "render-parts.mjs"), str(job)], timeout=timeout_s, cwd=COMPOSER_DIR)
+            with ThreadPoolExecutor(n := browsers_for(gl, len(missing))) as pool:  # each takes the next free part; one failure lets the others finish theirs
+                list(pool.map(lambda _: run(["node", str(COMPOSER_DIR / "render-parts.mjs"), str(job)], timeout=timeout_s, cwd=COMPOSER_DIR), range(n)))
         finally:
             job.unlink(missing_ok=True)
+            shutil.rmtree(claims, ignore_errors=True)
 
     listing = cache / f"join-{os.getpid()}.txt"
     listing.write_text("".join(f"file '{p['file'].name}'\n" for p in parts), encoding="utf-8")
