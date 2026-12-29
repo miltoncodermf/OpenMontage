@@ -100,7 +100,7 @@ End on the receipt: the last `focus` holds the key line or result until the scen
 | `word_test` | The computer job of a memory study: `words[{text, at, word, target, press, ok}]`, `keys[3]`, `score{share, label, at, low}` |
 | `voices` | The same message said twice, `loud` and `calm`, drawn from the recordings by `lib/voice_shape.voice_shape` (loudness bars and the melody of the voice), with `notes[{text, at, x}]` |
 | `brain` | A real average brain (152 MRI scans) that turns in a see-through head: `views[{at, yaw, pitch, zoom}]`, `front{at, label}` lights the prefrontal cortex, `ages{at, seconds, from, to, done, label}` fills it, `spots{points, at, seconds}` glow inside (mm, MNI space), `lines[{text, at}]` |
-| `star` | The viewer's small job, "blue star = one clap": `at`, `lines[{text, at}]`. The star to spot later is the overlay `signal_star` |
+| `star` | The viewer's small job, "blue star = one clap": `at`, `lines[{text, at}]`. The star to spot later is the overlay `signal_star`. Let the narrator say what it is for ("a small memory test"), or viewers wonder what the star means |
 | `credits` | Closing screen with every source and clip credit. Not written by hand: `lib/end_card.py` builds it from the scenes, the asset manifest and the fact sheet |
 
 ---
